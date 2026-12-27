@@ -108,7 +108,7 @@
   .status.ok { color: var(--ok); }
   .muted { color: var(--muted); font-size: 13px; line-height: 1.6; }
 
-  /* نافذة معاينة الصورة مع خيارات الطباعة وتحميل PDF A4 والحذف */
+  /* نافذة معاينة الصورة مع خيارات حفظ PDF A4 والحذف */
   .modal {
     position: fixed;
     inset: 0;
@@ -221,8 +221,7 @@
   <div class="modal-box">
     <img id="modalImg" src="" alt="معاينة الوثيقة">
     <div class="modal-bar">
-      <button id="modalPrint" type="button">طباعة (A4)</button>
-      <button id="modalPdf" type="button" class="ok">تحميل PDF (A4)</button>
+      <button id="modalPdf" type="button" class="ok">حفظ PDF (A4)</button>
       <button id="modalDelete" type="button" class="danger">حذف الصورة</button>
       <button id="modalClose" type="button" class="secondary">إغلاق</button>
     </div>
@@ -317,21 +316,6 @@
     });
   }
 
-  function printSingleImage(url) {
-    const w = window.open("", "_blank");
-    w.document.write(`
-      <html dir="rtl"><head><title>${currentEmpName}</title>
-      <style>
-        @page { size: A4 portrait; margin: 10mm; }
-        body { margin: 0; text-align: center; font-family: Tahoma; }
-        h3 { margin: 0 0 6mm; font-size: 14pt; }
-        img { max-width: 100%; max-height: 260mm; object-fit: contain; }
-      </style>
-      </head><body><h3>إضبارة: ${currentEmpName}</h3><img src="${url}" onload="window.print()"></body></html>
-    `);
-    w.document.close();
-  }
-
   async function downloadImageAsA4Pdf(url, fileName = "dossier-a4.pdf") {
     if (!window.jspdf || !window.jspdf.jsPDF) {
       throw new Error("مكتبة PDF لم تُحمّل بعد");
@@ -384,20 +368,17 @@
     imgModal.classList.add("hidden");
     activeDoc = null;
   };
-  document.getElementById("modalPrint").onclick = () => {
-    if (activeDoc) printSingleImage(activeDoc.item.url);
-  };
   document.getElementById("modalPdf").onclick = async () => {
     if (!activeDoc) return;
     const btn = document.getElementById("modalPdf");
     const oldText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = "جاري التوليد...";
+    btn.textContent = "جاري الحفظ...";
     try {
       const safeName = (currentEmpName || "employee").replace(/[^\w\u0600-\u06FF-]+/g, "_");
       await downloadImageAsA4Pdf(activeDoc.item.url, `${safeName}_A4.pdf`);
     } catch (err) {
-      alert("تعذر تحويل الصورة إلى PDF: " + err.message);
+      alert("تعذر حفظ PDF: " + err.message);
     } finally {
       btn.disabled = false;
       btn.textContent = oldText;
@@ -508,7 +489,7 @@
       card.innerHTML = `
         <img src="${item.url}" alt="وثيقة إضبارة">
         <div class="doc-actions">
-          <button type="button" class="btn-print-one">طباعة</button>
+          <button type="button" class="ok btn-pdf-one">PDF (A4)</button>
           <button type="button" class="danger btn-del-one">حذف</button>
         </div>
       `;
@@ -517,7 +498,14 @@
         modalImg.src = item.url;
         imgModal.classList.remove("hidden");
       };
-      card.querySelector(".btn-print-one").onclick = () => printSingleImage(item.url);
+      card.querySelector(".btn-pdf-one").onclick = async () => {
+        const safeName = (currentEmpName || "employee").replace(/[^\w\u0600-\u06FF-]+/g, "_");
+        try {
+          await downloadImageAsA4Pdf(item.url, `${safeName}_A4.pdf`);
+        } catch (err) {
+          alert("تعذر حفظ PDF: " + err.message);
+        }
+      };
       card.querySelector(".btn-del-one").onclick = () => deleteSingleDoc(d.id, item);
       grid.appendChild(card);
     });
