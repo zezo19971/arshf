@@ -102,6 +102,17 @@
   .page.borders .cell{border-color:#b4bfcc}
   .cell img{width:100%;height:100%;object-fit:contain}
 
+  #camera{background:#08111c;color:#fff;border-radius:14px;padding:12px;text-align:center}
+  #camera .light{background:#e9eef5}
+  .stage{position:relative;display:inline-block;max-width:100%;line-height:0;overflow:hidden;margin:10px 0;direction:ltr}
+  .stage video,.stage canvas{max-width:100%;max-height:64vh}
+  #cropBox{position:absolute;border:2px solid #f5b942;box-shadow:0 0 0 9999px rgba(0,0,0,.55);cursor:move;touch-action:none}
+  #cropBox i{position:absolute;width:44px;height:44px;touch-action:none}
+  #cropBox i::after{content:"";position:absolute;inset:12px;border-radius:50%;background:#f5b942;border:2px solid #fff}
+  #cropBox i[data-h=nw]{left:-22px;top:-22px;cursor:nwse-resize}
+  #cropBox i[data-h=ne]{right:-22px;top:-22px;cursor:nesw-resize}
+  #cropBox i[data-h=sw]{left:-22px;bottom:-22px;cursor:nesw-resize}
+  #cropBox i[data-h=se]{right:-22px;bottom:-22px;cursor:nwse-resize}
   #toasts{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20;width:min(92%,420px);display:grid;gap:8px;pointer-events:none}
   .toast{background:var(--ok);color:#fff;padding:10px 14px;border-radius:10px;font-weight:700;font-size:14px;box-shadow:var(--shadow);text-align:center}
   .toast.err{background:var(--danger)}
@@ -266,6 +277,23 @@
       <button value="ok" id="askOk">موافق</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="camera">
+  <div class="bar">
+    <div class="grow" id="camHint"></div>
+    <button type="button" class="light" data-close>إغلاق ✕</button>
+  </div>
+  <div class="stage">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <canvas id="camShot" class="hidden"></canvas>
+    <div id="cropBox"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>
+  </div>
+  <div class="bar" style="justify-content:center">
+    <button type="button" id="btnShoot">📸 التقاط</button>
+    <button type="button" id="btnRetake" class="light hidden">↺ إعادة التصوير</button>
+    <button type="button" id="btnKeep" class="ok hidden">✓ قص وحفظ</button>
+  </div>
 </dialog>
 
 <div id="toasts" aria-live="polite"></div>
@@ -713,10 +741,10 @@
     if (failed.length) toast("لم تُرفع — " + failed.join(" | "), true);
     await loadFolders();
     await loadDocs();
+    return done;
   }
 
   $("btnPick").onclick = () => $("fileInput").click();
-  $("btnCamera").onclick = () => $("cameraInput").click();
   ["fileInput", "cameraInput"].forEach(id => $(id).onchange = async e => {
     const files = Array.from(e.target.files);
     e.target.value = "";
@@ -730,6 +758,112 @@
   // منع المتصفح من فتح الصورة إذا أُفلتت خارج المربع
   window.addEventListener("dragover", e => e.preventDefault());
   window.addEventListener("drop", e => e.preventDefault());
+
+  /* ===== الكاميرا مع مربع القص ===== */
+  let camStream = null;
+  const crop = { x: 8, y: 8, w: 84, h: 84 }; // نسب مئوية من الصورة
+
+  function drawCrop() {
+    Object.assign($("cropBox").style, { left: crop.x + "%", top: crop.y + "%", width: crop.w + "%", height: crop.h + "%" });
+  }
+
+  function camMode(review) {
+    $("camVideo").classList.toggle("hidden", review);
+    $("camShot").classList.toggle("hidden", !review);
+    $("btnShoot").classList.toggle("hidden", review);
+    $("btnRetake").classList.toggle("hidden", !review);
+    $("btnKeep").classList.toggle("hidden", !review);
+    $("camHint").textContent = review
+      ? "تأكد من المربع، وعدّله إذا تحتاج، ثم احفظ."
+      : "اسحب المربع وزواياه حتى يحيط بالمستمسك، ثم التقط.";
+  }
+
+  function stopCamera() {
+    camStream?.getTracks().forEach(t => t.stop());
+    camStream = null;
+    $("camVideo").srcObject = null;
+  }
+  $("camera").addEventListener("close", stopCamera);
+
+  $("btnCamera").onclick = async () => {
+    if (state.busy) { toast("انتظر حتى تنتهي العملية الحالية.", true); return; }
+    // المتصفح القديم أو الرابط غير الآمن: نستخدم كاميرا الهاتف العادية
+    if (!navigator.mediaDevices?.getUserMedia) { $("cameraInput").click(); return; }
+    camMode(false);
+    $("btnShoot").disabled = true;
+    $("camera").showModal();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1440 } },
+        audio: false
+      });
+      stopCamera();
+      if (!$("camera").open) { stream.getTracks().forEach(t => t.stop()); return; }
+      camStream = stream;
+      $("camVideo").srcObject = stream;
+      await $("camVideo").play();
+      drawCrop();
+      $("btnShoot").disabled = false;
+    } catch {
+      $("camera").close();
+      if (await ask("تعذر فتح الكاميرا (تأكد من السماح للموقع). تريد استخدام كاميرا الهاتف العادية؟")) $("cameraInput").click();
+    }
+  };
+
+  $("btnShoot").onclick = () => {
+    const video = $("camVideo"), shot = $("camShot");
+    if (!video.videoWidth) return;
+    shot.width = video.videoWidth;
+    shot.height = video.videoHeight;
+    shot.getContext("2d").drawImage(video, 0, 0);
+    camMode(true);
+  };
+  $("btnRetake").onclick = () => camMode(false);
+
+  $("btnKeep").onclick = () => withButton($("btnKeep"), async () => {
+    const shot = $("camShot"), out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(shot.width * crop.w / 100));
+    out.height = Math.max(1, Math.round(shot.height * crop.h / 100));
+    out.getContext("2d").drawImage(shot,
+      shot.width * crop.x / 100, shot.height * crop.y / 100, out.width, out.height,
+      0, 0, out.width, out.height);
+    const blob = await new Promise(resolve => out.toBlob(resolve, "image/jpeg", 0.92));
+    if (!blob) { toast("تعذر قص الصورة، أعد التصوير.", true); return; }
+    $("camHint").textContent = "جاري الحفظ...";
+    $("btnRetake").disabled = true;
+    const saved = await uploadFiles([new File([blob], "camera.jpg", { type: "image/jpeg" })]);
+    $("btnRetake").disabled = false;
+    // عند الفشل تبقى اللقطة حتى يعيد المحاولة
+    camMode(!saved);
+  });
+
+  // سحب المربع وتغيير حجمه باللمس أو الماوس
+  let dragStart = null;
+  $("cropBox").onpointerdown = e => {
+    e.preventDefault();
+    $("cropBox").setPointerCapture(e.pointerId);
+    dragStart = { px: e.clientX, py: e.clientY, handle: e.target.dataset.h, ...crop };
+  };
+  $("cropBox").onpointermove = e => {
+    if (!dragStart) return;
+    const area = $("cropBox").parentElement.getBoundingClientRect();
+    const dx = (e.clientX - dragStart.px) / area.width * 100;
+    const dy = (e.clientY - dragStart.py) / area.height * 100;
+    const { x, y, w, h, handle } = dragStart;
+    const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+    const MIN = 15;
+    if (!handle) {
+      crop.x = clamp(x + dx, 0, 100 - w);
+      crop.y = clamp(y + dy, 0, 100 - h);
+    } else {
+      if (handle.includes("w")) { crop.x = clamp(x + dx, 0, x + w - MIN); crop.w = x + w - crop.x; }
+      else crop.w = clamp(w + dx, MIN, 100 - x);
+      if (handle.includes("n")) { crop.y = clamp(y + dy, 0, y + h - MIN); crop.h = y + h - crop.y; }
+      else crop.h = clamp(h + dy, MIN, 100 - y);
+    }
+    drawCrop();
+  };
+  $("cropBox").onpointerup = $("cropBox").onpointercancel = () => dragStart = null;
 
   /* ===== العرض والحذف ===== */
   function openViewer(index) {
