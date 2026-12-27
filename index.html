@@ -45,13 +45,6 @@
     min-width: 190px;
     background: #fff;
   }
-  .pin-input {
-    max-width: 150px;
-    text-align: center;
-    letter-spacing: 5px;
-    font-size: 18px;
-    font-weight: 700;
-  }
   button { cursor: pointer; border: none; background: var(--primary); color: #fff; font-weight: 600; }
   button.secondary { background: #e2e8f0; color: #0f172a; }
   button.danger { background: var(--danger); }
@@ -110,38 +103,61 @@
   .tabs button { background: #e2e8f0; color: #0f172a; }
   .tabs button.active { background: var(--primary); color: #fff; }
   .hidden { display: none; }
-  .status { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--primary); }
+  .status { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--primary); word-break: break-word; }
   .status.err { color: var(--danger); }
   .status.ok { color: var(--ok); }
   .muted { color: var(--muted); font-size: 13px; line-height: 1.6; }
 
-  @media print {
-    body { background: #fff; }
-    .no-print { display: none !important; }
-    .container { max-width: 100%; margin: 0; padding: 0; }
-    .card { border: none; box-shadow: none; padding: 0; }
-    .grid { grid-template-columns: 1fr; }
-    .doc-card { border: none; page-break-after: always; }
-    .doc-card:last-child { page-break-after: auto; }
-    .doc-card img { height: auto; max-height: 88vh; }
+  /* نافذة معاينة الصورة مع خيارات الطباعة والحذف */
+  .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.78);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 999;
+  }
+  .modal.hidden { display: none; }
+  .modal-box {
+    background: #fff;
+    border-radius: 12px;
+    max-width: 900px;
+    width: 100%;
+    padding: 16px;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+  }
+  .modal-box img {
+    width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .modal-bar {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin-top: 12px;
   }
 </style>
 </head>
 <body>
 <div class="container">
 
-  <!-- شاشة الدخول / التسجيل -->
   <section id="authView" class="card">
     <span class="badge">الشركة العامة لإدارة النقل الخاص — فرع واسط</span>
     <h1 style="margin-top:10px;">الإضبارة الإلكترونية</h1>
-    <p class="muted">يمكنك الدخول إلى أي إضبارة مباشرة باستخدام البريد الإلكتروني وكلمة المرور.</p>
+    <p class="muted">الدخول مباشرة باستخدام البريد الإلكتروني وكلمة المرور.</p>
 
     <div class="tabs">
       <button id="tabLogin" type="button" class="active">تسجيل الدخول</button>
       <button id="tabRegister" type="button">إنشاء حساب جديد</button>
     </div>
 
-    <!-- نموذج تسجيل الدخول -->
     <div id="loginBox">
       <div class="row">
         <input id="loginEmail" type="email" placeholder="البريد الإلكتروني">
@@ -150,7 +166,6 @@
       </div>
     </div>
 
-    <!-- نموذج التسجيل الجديد -->
     <div id="registerBox" class="hidden">
       <div class="row">
         <input id="regName" type="text" placeholder="اسم الموظف الكامل">
@@ -159,9 +174,6 @@
       <div class="row" style="margin-top:10px;">
         <input id="regEmail" type="email" placeholder="البريد الإلكتروني">
         <input id="regPassword" type="password" placeholder="كلمة المرور (6 أحرف فأكثر)">
-        <input id="regPin" class="pin-input" type="text" inputmode="numeric" maxlength="4" placeholder="الرقم (4)">
-      </div>
-      <div class="row" style="margin-top:10px;">
         <button id="btnSignUp" class="ok" type="button">إنشاء الإضبارة</button>
       </div>
     </div>
@@ -173,33 +185,42 @@
     </div>
   </section>
 
-  <!-- صفحة الإضبارة -->
   <section id="dossierView" class="card hidden">
     <div class="topbar">
       <div>
         <div class="badge">إضبارة الموظف</div>
         <h2 id="empNameTitle" style="margin-top:6px;">—</h2>
         <div class="muted">
-          الرقم الإداري: <strong id="empPinText">—</strong> |
           البريد: <span id="empEmailText">—</span> |
           الهاتف: <span id="empPhoneText">—</span>
         </div>
       </div>
-      <div class="row no-print">
-        <button id="btnPrintAll" type="button">طباعة الإضبارة كاملة</button>
+      <div class="row">
         <button id="btnLogout" class="secondary" type="button">خروج</button>
       </div>
     </div>
 
-    <div class="row no-print">
+    <div class="row">
       <input id="photoInput" type="file" accept="image/*" multiple>
-      <span class="muted">يتم ضغط الصور تلقائياً (1600px / جودة 0.84) لضمان وضوح الطباعة وتوفير المساحة.</span>
+      <span class="muted">يتم ضغط الصور تلقائياً (1600px / جودة 0.84) لضمان وضوح الطباعة.</span>
     </div>
     <div id="uploadStatus" class="status"></div>
 
     <div id="docsGrid" class="grid"></div>
   </section>
 
+</div>
+
+<!-- نافذة معاينة الصورة -->
+<div id="imgModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <img id="modalImg" src="" alt="معاينة الوثيقة">
+    <div class="modal-bar">
+      <button id="modalPrint" type="button">طباعة الصورة</button>
+      <button id="modalDelete" type="button" class="danger">حذف الصورة</button>
+      <button id="modalClose" type="button" class="secondary">إغلاق</button>
+    </div>
+  </div>
 </div>
 
 <script type="module">
@@ -211,7 +232,6 @@
     getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-  // إعدادات مشروع Firebase الجديد (arshf / kalamhoumnour)
   const firebaseConfig = {
     apiKey: "AIzaSyC8tfiNJ2XxwffSaOGTHoMLs33kLxzWSv4",
     authDomain: "kalamhoumnour.firebaseapp.com",
@@ -221,7 +241,6 @@
     appId: "1:125006670460:web:d526f563e5c8347e9377f9"
   };
 
-  // روابط سيرفر الرفع والحذف على aaPanel
   const UPLOAD_URL = "https://zweenlive.duckdns.org/upload.php";
   const DELETE_URL = "https://zweenlive.duckdns.org/delete.php";
   const USERS_COLLECTION = "customers";
@@ -232,19 +251,19 @@
 
   let currentUid = null;
   let currentEmpName = "";
-  let currentEmpPin = "";
+  let activeDoc = null;
 
   const authView = document.getElementById("authView");
   const dossierView = document.getElementById("dossierView");
   const authStatus = document.getElementById("authStatus");
-  const isPin4 = (v) => /^\d{4}$/.test(v.trim());
+  const imgModal = document.getElementById("imgModal");
+  const modalImg = document.getElementById("modalImg");
 
   const setStatus = (el, msg, type = "") => {
     el.textContent = msg;
     el.className = "status " + type;
   };
 
-  // التبديل بين تبويبي الدخول والتسجيل
   const tabLogin = document.getElementById("tabLogin");
   const tabRegister = document.getElementById("tabRegister");
   const loginBox = document.getElementById("loginBox");
@@ -265,7 +284,6 @@
     setStatus(authStatus, "");
   };
 
-  // ضغط الصورة في المتصفح مع الحفاظ على وضوح الطباعة
   function compressToBlob(file, maxSide = 1600, quality = 0.84) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -291,20 +309,54 @@
     });
   }
 
-  // تسجيل حساب جديد
+  function printSingleImage(url) {
+    const w = window.open("", "_blank");
+    w.document.write(`
+      <html dir="rtl"><head><title>${currentEmpName}</title>
+      <style>body{margin:0;text-align:center;font-family:Tahoma}h3{margin:8px}img{max-width:100%;max-height:90vh}</style>
+      </head><body><h3>إضبارة: ${currentEmpName}</h3><img src="${url}" onload="window.print()"></body></html>
+    `);
+    w.document.close();
+  }
+
+  async function deleteSingleDoc(docId, item) {
+    if (!confirm("هل تريد حذف هذه الصورة من الإضبارة والسيرفر نهائياً؟")) return;
+    try {
+      if (item.filename) {
+        await fetch(DELETE_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: item.filename })
+        });
+      }
+      await deleteDoc(doc(db, USERS_COLLECTION, currentUid, "files", docId));
+      imgModal.classList.add("hidden");
+      activeDoc = null;
+      await loadDocuments();
+    } catch (err) {
+      alert("تعذر حذف الصورة: " + err.message);
+    }
+  }
+
+  document.getElementById("modalClose").onclick = () => {
+    imgModal.classList.add("hidden");
+    activeDoc = null;
+  };
+  document.getElementById("modalPrint").onclick = () => {
+    if (activeDoc) printSingleImage(activeDoc.item.url);
+  };
+  document.getElementById("modalDelete").onclick = () => {
+    if (activeDoc) deleteSingleDoc(activeDoc.id, activeDoc.item);
+  };
+
   document.getElementById("btnSignUp").onclick = async () => {
     const fullName = document.getElementById("regName").value.trim();
     const phone = document.getElementById("regPhone").value.trim();
     const email = document.getElementById("regEmail").value.trim();
     const password = document.getElementById("regPassword").value;
-    const pin4 = document.getElementById("regPin").value.trim();
 
     if (!fullName || !email || password.length < 6) {
       setStatus(authStatus, "أدخل الاسم الكامل، البريد الإلكتروني، وكلمة مرور من 6 أحرف على الأقل.", "err");
-      return;
-    }
-    if (pin4 && !isPin4(pin4)) {
-      setStatus(authStatus, "الرقم الإداري يجب أن يتكون من 4 أرقام فقط.", "err");
       return;
     }
 
@@ -316,7 +368,6 @@
         fullName,
         phone,
         email,
-        pin4: pin4 || "0000",
         createdAt: serverTimestamp()
       });
       await openDossier(cred.user.uid);
@@ -325,7 +376,6 @@
     }
   };
 
-  // تسجيل الدخول مباشرة بالبريد وكلمة المرور فقط
   document.getElementById("btnSignIn").onclick = async () => {
     const email = document.getElementById("loginEmail").value.trim();
     const password = document.getElementById("loginPassword").value;
@@ -344,23 +394,19 @@
     }
   };
 
-  // إبقاء الجلسة مفتوحة عند تحديث الصفحة
   onAuthStateChanged(auth, async (user) => {
     if (user && !currentUid) {
       await openDossier(user.uid);
     }
   });
 
-  // فتح صفحة الإضبارة
   async function openDossier(uid) {
     currentUid = uid;
     const snap = await getDoc(doc(db, USERS_COLLECTION, uid));
     const data = snap.exists() ? snap.data() : {};
     currentEmpName = data.fullName || "موظف";
-    currentEmpPin = data.pin4 || "—";
 
     document.getElementById("empNameTitle").textContent = currentEmpName;
-    document.getElementById("empPinText").textContent = currentEmpPin;
     document.getElementById("empEmailText").textContent = data.email || auth.currentUser?.email || "—";
     document.getElementById("empPhoneText").textContent = data.phone || "غير مضاف";
 
@@ -370,7 +416,6 @@
     await loadDocuments();
   }
 
-  // تحميل الصور من Firestore
   async function loadDocuments() {
     const grid = document.getElementById("docsGrid");
     grid.innerHTML = "";
@@ -388,42 +433,22 @@
       card.className = "doc-card";
       card.innerHTML = `
         <img src="${item.url}" alt="وثيقة إضبارة">
-        <div class="doc-actions no-print">
+        <div class="doc-actions">
           <button type="button" class="btn-print-one">طباعة</button>
           <button type="button" class="danger btn-del-one">حذف</button>
         </div>
       `;
-      card.querySelector("img").onclick = () => window.open(item.url, "_blank");
-      card.querySelector(".btn-print-one").onclick = () => {
-        const w = window.open("", "_blank");
-        w.document.write(`
-          <html dir="rtl"><head><title>${currentEmpName}</title>
-          <style>body{margin:0;text-align:center;font-family:Tahoma}h3{margin:8px}img{max-width:100%;max-height:90vh}</style>
-          </head><body><h3>إضبارة: ${currentEmpName} (الرقم: ${currentEmpPin})</h3><img src="${item.url}" onload="window.print()"></body></html>
-        `);
-        w.document.close();
+      card.querySelector("img").onclick = () => {
+        activeDoc = { id: d.id, item };
+        modalImg.src = item.url;
+        imgModal.classList.remove("hidden");
       };
-      card.querySelector(".btn-del-one").onclick = async () => {
-        if (!confirm("هل تريد حذف هذه الصورة من الإضبارة والسيرفر نهائياً؟")) return;
-        try {
-          if (item.filename) {
-            await fetch(DELETE_URL, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ filename: item.filename })
-            });
-          }
-          await deleteDoc(doc(db, USERS_COLLECTION, currentUid, "files", d.id));
-          await loadDocuments();
-        } catch (err) {
-          alert("تعذر حذف الصورة: " + err.message);
-        }
-      };
+      card.querySelector(".btn-print-one").onclick = () => printSingleImage(item.url);
+      card.querySelector(".btn-del-one").onclick = () => deleteSingleDoc(d.id, item);
       grid.appendChild(card);
     });
   }
 
-  // رفع أكثر من صورة مضغوطة إلى السيرفر
   document.getElementById("photoInput").onchange = async (e) => {
     const files = Array.from(e.target.files || []);
     if (!files.length || !currentUid) return;
@@ -438,7 +463,15 @@
         fd.append("uid", currentUid);
 
         const res = await fetch(UPLOAD_URL, { method: "POST", body: fd });
-        const out = await res.json();
+        const rawText = await res.text();
+        let out;
+        try {
+          out = JSON.parse(rawText);
+        } catch {
+          setStatus(status, `رد غير متوقع من السيرفر: ${rawText.slice(0, 180)}`, "err");
+          return;
+        }
+
         if (!out.ok) {
           setStatus(status, `فشل رفع الصورة ${i + 1}: ${out.error || "خطأ"}`, "err");
           return;
@@ -460,7 +493,6 @@
     await loadDocuments();
   };
 
-  document.getElementById("btnPrintAll").onclick = () => window.print();
   document.getElementById("btnLogout").onclick = async () => {
     await signOut(auth);
     currentUid = null;
