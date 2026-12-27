@@ -148,7 +148,7 @@
     margin-top: 12px;
   }
 
-  /* مصمم قالب A4 */
+  /* ===== مصمم قالب A4 (مطوّر) ===== */
   .tpl-controls {
     background: #f8fafc;
     border: 1px solid var(--border);
@@ -165,10 +165,12 @@
     border: 1px solid #94a3b8;
     box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14);
     padding: 18px;
-    display: grid;
+    position: relative;
+    user-select: none;
+    overflow: hidden;
   }
   .tpl-cell {
-    position: relative;
+    position: absolute;
     background: #ffffff;
     border: 1px dashed #cbd5e1;
     border-radius: 6px;
@@ -176,15 +178,23 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    min-height: 60px;
+    transition: box-shadow 0.15s;
   }
   .a4-sheet.no-borders .tpl-cell { border-color: transparent; }
+  .tpl-cell.selected {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+    z-index: 5;
+  }
   .tpl-cell img {
     width: 100%;
     height: 100%;
-    object-fit: contain;
     display: block;
+    position: absolute;
+    inset: 0;
   }
+  .tpl-cell img.fill { object-fit: cover; }
+  .tpl-cell img.contain { object-fit: contain; }
   .tpl-empty {
     flex: 1;
     display: flex;
@@ -196,6 +206,8 @@
     text-align: center;
   }
   .tpl-label-input {
+    position: relative;
+    z-index: 2;
     width: 100%;
     border: none;
     border-top: 1px solid #e2e8f0;
@@ -203,6 +215,7 @@
     padding: 3px 6px;
     font-size: 11px;
     background: rgba(255,255,255,0.92);
+    margin-top: auto;
   }
   .tpl-actions {
     position: absolute;
@@ -210,8 +223,41 @@
     left: 4px;
     display: flex;
     gap: 4px;
-    z-index: 2;
+    z-index: 3;
   }
+  .tpl-actions button { padding: 3px 6px; font-size: 10px; border-radius: 5px; }
+
+  /* مقابض تغيير الحجم */
+  .tpl-resizer {
+    position: absolute;
+    z-index: 10;
+    background: var(--primary);
+    opacity: 0.85;
+    touch-action: none;
+  }
+  .tpl-resizer:hover { opacity: 1; }
+  .tpl-resizer.e { top: 0; bottom: 0; right: -3px; width: 6px; cursor: ew-resize; }
+  .tpl-resizer.w { top: 0; bottom: 0; left: -3px; width: 6px; cursor: ew-resize; }
+  .tpl-resizer.s { left: 0; right: 0; bottom: -3px; height: 6px; cursor: ns-resize; }
+  .tpl-resizer.n { left: 0; right: 0; top: -3px; height: 6px; cursor: ns-resize; }
+  .tpl-resizer.se { right: -4px; bottom: -4px; width: 12px; height: 12px; cursor: nwse-resize; border-radius: 50%; }
+  .tpl-resizer.sw { left: -4px; bottom: -4px; width: 12px; height: 12px; cursor: nesw-resize; border-radius: 50%; }
+
+  /* شريط أدوات الخلية */
+  .cell-toolbar {
+    position: absolute;
+    bottom: 30px;
+    right: 4px;
+    display: flex;
+    gap: 4px;
+    z-index: 4;
+    background: rgba(255,255,255,0.94);
+    padding: 3px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .cell-toolbar select { padding: 2px 4px; font-size: 10px; border-radius: 4px; width: auto; }
+
   .picker-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
@@ -319,7 +365,7 @@
     <div class="topbar" style="margin-bottom:10px; padding-bottom:10px;">
       <div>
         <h3 style="margin:0;">قالب المستمسكات (ورقة A4)</h3>
-        <div class="muted">خطّط الشبكة بحرية وأضف صوراً من الكاميرا أو من صور الإضبارة، ثم احفظها كملف PDF بقياس A4.</div>
+        <div class="muted">اضغط على أي خلية لتحديدها، ثم اسحب المقابض الزرقاء لتغيير حجمها. اختر "ملء" لتغطية الخلية بالكامل أو "احتواء" لإظهار الصورة كاملة.</div>
       </div>
       <button id="tplClose" type="button" class="secondary sm">إغلاق</button>
     </div>
@@ -390,8 +436,12 @@
   let currentEmpName = "";
   let activeDoc = null;
   let currentDocs = [];
-  let tplCells = [];
   let pendingCellIdx = null;
+
+  /* حالة قالب A4 */
+  let tplCells = [];
+  let selectedCellIdx = null;
+  let sheetRect = { w: 720, h: 1018 };
 
   const authView = document.getElementById("authView");
   const dossierView = document.getElementById("dossierView");
@@ -507,7 +557,7 @@
     if (activeDoc) deleteSingleDoc(activeDoc.id, activeDoc.item);
   };
 
-  /* منطق قالب المستمسكات A4 */
+  /* ===== منطق قالب المستمسكات A4 ===== */
   function getGridConfig() {
     const cols = Math.max(1, Math.min(4, parseInt(document.getElementById("tplCols").value, 10) || 2));
     const rows = Math.max(1, Math.min(8, parseInt(document.getElementById("tplRows").value, 10) || 5));
@@ -516,51 +566,157 @@
     return { cols, rows, gap, borders };
   }
 
-  function ensureCellsCount(total) {
-    while (tplCells.length < total) tplCells.push({ src: "", label: "" });
+  function measureSheet() {
+    const rect = a4Sheet.getBoundingClientRect();
+    // نستخدم الأبعاد الداخلية (بدون padding) لأن الخلايا موضوعة بـ position:absolute داخل الحشوة
+    const style = getComputedStyle(a4Sheet);
+    const padL = parseFloat(style.paddingLeft) || 0;
+    const padR = parseFloat(style.paddingRight) || 0;
+    const padT = parseFloat(style.paddingTop) || 0;
+    const padB = parseFloat(style.paddingBottom) || 0;
+    sheetRect.w = Math.max(100, rect.width - padL - padR);
+    sheetRect.h = Math.max(100, rect.height - padT - padB);
+  }
+
+  function autoLayoutCells(cols, rows, gap) {
+    const total = cols * rows;
+    const W = sheetRect.w, H = sheetRect.h;
+    const cellW = (W - gap * (cols - 1)) / cols;
+    const cellH = (H - gap * (rows - 1)) / rows;
+
+    while (tplCells.length < total) {
+      tplCells.push({ src: "", label: "", fit: "cover", x: 0, y: 0, w: 0, h: 0, _custom: false });
+    }
     if (tplCells.length > total) tplCells.length = total;
+
+    for (let i = 0; i < total; i++) {
+      const r = Math.floor(i / cols), c = i % cols;
+      const cell = tplCells[i];
+      if (!cell._custom) {
+        cell.x = c * (cellW + gap);
+        cell.y = r * (cellH + gap);
+        cell.w = cellW;
+        cell.h = cellH;
+      }
+    }
   }
 
   function renderTemplateSheet() {
     const { cols, rows, gap, borders } = getGridConfig();
-    ensureCellsCount(cols * rows);
-    a4Sheet.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-    a4Sheet.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
-    a4Sheet.style.gap = `${gap}px`;
+
+    // يجب قياس الورقة بعد أن تكون ظاهرة
+    if (a4Sheet.offsetParent === null) return;
+    measureSheet();
+
+    autoLayoutCells(cols, rows, gap);
     a4Sheet.classList.toggle("no-borders", !borders);
     a4Sheet.innerHTML = "";
 
     tplCells.forEach((cell, idx) => {
       const el = document.createElement("div");
-      el.className = "tpl-cell";
+      el.className = "tpl-cell" + (selectedCellIdx === idx ? " selected" : "");
+      el.style.left = cell.x + "px";
+      el.style.top = cell.y + "px";
+      el.style.width = cell.w + "px";
+      el.style.height = cell.h + "px";
+
       el.innerHTML = `
         <div class="tpl-actions">
           <button type="button" class="ok sm btn-cam" title="كاميرا / ملف">كاميرا</button>
           <button type="button" class="secondary sm btn-pick" title="من الإضبارة">إضبارة</button>
           ${cell.src ? `<button type="button" class="danger sm btn-clr" title="مسح">×</button>` : ""}
         </div>
-        ${cell.src ? `<img src="${cell.src}" alt="خانة ${idx + 1}">` : `<div class="tpl-empty">خانة ${idx + 1}</div>`}
+        ${cell.src
+          ? `<img src="${cell.src}" class="${cell.fit === "cover" ? "fill" : "contain"}" alt="خانة ${idx + 1}">`
+          : `<div class="tpl-empty">خانة ${idx + 1}</div>`}
         <input class="tpl-label-input" type="text" placeholder="تسمية اختيارية (وجه / ظهر)" value="${(cell.label || "").replace(/"/g, "&quot;")}">
+        <div class="cell-toolbar">
+          <select class="sel-fit" title="طريقة ملء الخلية">
+            <option value="cover" ${cell.fit === "cover" ? "selected" : ""}>ملء</option>
+            <option value="contain" ${cell.fit === "contain" ? "selected" : ""}>احتواء</option>
+          </select>
+        </div>
+        ${selectedCellIdx === idx ? `
+          <div class="tpl-resizer e" data-dir="e"></div>
+          <div class="tpl-resizer w" data-dir="w"></div>
+          <div class="tpl-resizer s" data-dir="s"></div>
+          <div class="tpl-resizer n" data-dir="n"></div>
+          <div class="tpl-resizer se" data-dir="se"></div>
+          <div class="tpl-resizer sw" data-dir="sw"></div>
+        ` : ""}
       `;
-      el.querySelector(".btn-cam").onclick = () => {
+
+      el.onclick = (e) => {
+        if (e.target.closest("button") || e.target.closest("input") || e.target.closest("select") || e.target.closest(".tpl-resizer")) return;
+        selectedCellIdx = idx;
+        renderTemplateSheet();
+      };
+
+      el.querySelector(".btn-cam").onclick = (e) => {
+        e.stopPropagation();
         pendingCellIdx = idx;
         cellCameraInput.value = "";
         cellCameraInput.click();
       };
-      el.querySelector(".btn-pick").onclick = () => {
+      el.querySelector(".btn-pick").onclick = (e) => {
+        e.stopPropagation();
         pendingCellIdx = idx;
         openPickerModal();
       };
       const clrBtn = el.querySelector(".btn-clr");
-      if (clrBtn) {
-        clrBtn.onclick = () => {
-          tplCells[idx].src = "";
-          renderTemplateSheet();
-        };
-      }
-      el.querySelector(".tpl-label-input").oninput = (e) => {
-        tplCells[idx].label = e.target.value;
+      if (clrBtn) clrBtn.onclick = (e) => {
+        e.stopPropagation();
+        tplCells[idx].src = "";
+        renderTemplateSheet();
       };
+
+      el.querySelector(".tpl-label-input").oninput = (e) => { tplCells[idx].label = e.target.value; };
+
+      const fitSel = el.querySelector(".sel-fit");
+      fitSel.onchange = (e) => {
+        tplCells[idx].fit = e.target.value;
+        renderTemplateSheet();
+      };
+      fitSel.onclick = (e) => e.stopPropagation();
+
+      // مقابض تغيير الحجم
+      el.querySelectorAll(".tpl-resizer").forEach(handle => {
+        handle.addEventListener("pointerdown", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const dir = handle.dataset.dir;
+          const startX = ev.clientX, startY = ev.clientY;
+          const startW = tplCells[idx].w, startH = tplCells[idx].h;
+          const startL = tplCells[idx].x, startT = tplCells[idx].y;
+
+          const onMove = (m) => {
+            const dx = m.clientX - startX, dy = m.clientY - startY;
+            const cell = tplCells[idx];
+            cell._custom = true;
+
+            if (dir.includes("e")) cell.w = Math.max(30, startW + dx);
+            if (dir.includes("s")) cell.h = Math.max(30, startH + dy);
+            if (dir.includes("w")) {
+              const newW = Math.max(30, startW - dx);
+              cell.x = startL + (startW - newW);
+              cell.w = newW;
+            }
+            if (dir.includes("n")) {
+              const newH = Math.max(30, startH - dy);
+              cell.y = startT + (startH - newH);
+              cell.h = newH;
+            }
+            renderTemplateSheet();
+          };
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+          };
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+        });
+      });
+
       a4Sheet.appendChild(el);
     });
   }
@@ -596,82 +752,122 @@
   };
 
   document.getElementById("btnOpenTemplate").onclick = () => {
-    renderTemplateSheet();
+    selectedCellIdx = null;
     templateModal.classList.remove("hidden");
+    // انتظر إطاراً واحداً حتى تظهر النافذة وتُقاس أبعاد الورقة بشكل صحيح
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => renderTemplateSheet());
+    });
   };
   document.getElementById("tplClose").onclick = () => templateModal.classList.add("hidden");
   document.getElementById("pickerClose").onclick = () => pickerModal.classList.add("hidden");
+
   ["tplCols", "tplRows", "tplGap", "tplBorders"].forEach(id => {
-    document.getElementById(id).onchange = renderTemplateSheet;
+    document.getElementById(id).onchange = () => {
+      // عند تغيير الأعمدة/الصفوف، أعد التوزيع التلقائي (ألغِ التخصيصات اليدوية)
+      if (id === "tplCols" || id === "tplRows") {
+        tplCells.forEach(c => { c._custom = false; });
+        selectedCellIdx = null;
+      }
+      renderTemplateSheet();
+    };
   });
-  document.getElementById("preset2x5").onclick = () => {
-    document.getElementById("tplCols").value = 2;
-    document.getElementById("tplRows").value = 5;
+
+  function applyPreset(cols, rows) {
+    document.getElementById("tplCols").value = cols;
+    document.getElementById("tplRows").value = rows;
+    tplCells.forEach(c => { c._custom = false; });
+    selectedCellIdx = null;
     renderTemplateSheet();
-  };
-  document.getElementById("preset2x4").onclick = () => {
-    document.getElementById("tplCols").value = 2;
-    document.getElementById("tplRows").value = 4;
-    renderTemplateSheet();
-  };
-  document.getElementById("preset1x2").onclick = () => {
-    document.getElementById("tplCols").value = 1;
-    document.getElementById("tplRows").value = 2;
-    renderTemplateSheet();
-  };
+  }
+  document.getElementById("preset2x5").onclick = () => applyPreset(2, 5);
+  document.getElementById("preset2x4").onclick = () => applyPreset(2, 4);
+  document.getElementById("preset1x2").onclick = () => applyPreset(1, 2);
   document.getElementById("tplClearAll").onclick = () => {
     tplCells = [];
+    selectedCellIdx = null;
     renderTemplateSheet();
   };
 
+  // عند تغيير حجم النافذة، أعد الرسم للحفاظ على التناسب
+  window.addEventListener("resize", () => {
+    if (!templateModal.classList.contains("hidden")) renderTemplateSheet();
+  });
+
   document.getElementById("tplExportPdf").onclick = async () => {
-    const { cols, rows, gap, borders } = getGridConfig();
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const pageW = 210, pageH = 297, margin = 8;
-    const gapMm = gap * 0.35;
-    const cellW = (pageW - margin * 2 - gapMm * (cols - 1)) / cols;
-    const labelH = 5;
-    const cellH = (pageH - margin * 2 - gapMm * (rows - 1)) / rows;
+    const pageW = 210, pageH = 297;
+    const borders = document.getElementById("tplBorders").checked;
 
-    for (let i = 0; i < cols * rows; i++) {
-      const r = Math.floor(i / cols);
-      const c = i % cols;
-      const x = margin + c * (cellW + gapMm);
-      const y = margin + r * (cellH + gapMm);
-      const cell = tplCells[i] || { src: "", label: "" };
+    // نسبة التحويل من بكسل الورقة الداخلية إلى مليمتر الصفحة
+    const scaleX = pageW / sheetRect.w;
+    const scaleY = pageH / sheetRect.h;
+
+    for (let i = 0; i < tplCells.length; i++) {
+      const cell = tplCells[i];
+      if (!cell.w || !cell.h) continue;
+
+      const x = cell.x * scaleX;
+      const y = cell.y * scaleY;
+      const w = cell.w * scaleX;
+      const h = cell.h * scaleY;
 
       if (borders) {
         pdf.setDrawColor(180);
-        pdf.rect(x, y, cellW, cellH);
+        pdf.rect(x, y, w, h);
       }
 
       if (cell.src) {
         try {
           const img = await loadImageCors(cell.src);
-          const availH = cell.label ? cellH - labelH - 2 : cellH - 2;
-          const availW = cellW - 2;
-          const ratio = Math.min(availW / img.width, availH / img.height);
-          const w = img.width * ratio;
-          const h = img.height * ratio;
-          pdf.addImage(img, "JPEG", x + (cellW - w) / 2, y + 1 + (availH - h) / 2, w, h, undefined, "FAST");
-        } catch {
-          // تجاهل الخلية إذا تعذر جلب صورتها بسبب CORS
+          const labelH = cell.label ? 5 : 0;
+          const availW = w - 1;
+          const availH = h - labelH - 1;
+
+          if (cell.fit === "cover") {
+            // ملء: قص الزوائد عبر canvas
+            const ratio = Math.max(availW / img.width, availH / img.height);
+            const srcW = availW / ratio;
+            const srcH = availH / ratio;
+            const sx = (img.width - srcW) / 2;
+            const sy = (img.height - srcH) / 2;
+            const cvs = document.createElement("canvas");
+            cvs.width = Math.max(1, Math.round(availW * 6));
+            cvs.height = Math.max(1, Math.round(availH * 6));
+            const ctx = cvs.getContext("2d");
+            ctx.drawImage(img, sx, sy, srcW, srcH, 0, 0, cvs.width, cvs.height);
+            const dataUrl = cvs.toDataURL("image/jpeg", 0.9);
+            pdf.addImage(dataUrl, "JPEG", x + 0.5, y + 0.5, availW, availH, undefined, "FAST");
+          } else {
+            // احتواء: الصورة كاملة
+            const ratio = Math.min(availW / img.width, availH / img.height);
+            const drawW = img.width * ratio;
+            const drawH = img.height * ratio;
+            pdf.addImage(
+              img, "JPEG",
+              x + 0.5 + (availW - drawW) / 2,
+              y + 0.5 + (availH - drawH) / 2,
+              drawW, drawH, undefined, "FAST"
+            );
+          }
+        } catch (err) {
+          console.warn("تعذر إضافة صورة الخلية", i, err);
         }
       }
 
       if (cell.label) {
         pdf.setFontSize(8);
         pdf.setTextColor(50);
-        pdf.text(cell.label, x + cellW / 2, y + cellH - 1.5, { align: "center" });
+        pdf.text(cell.label, x + w / 2, y + h - 1.5, { align: "center" });
       }
     }
 
     const safeName = (currentEmpName || "employee").replace(/[^\w\u0600-\u06FF-]+/g, "_");
-    pdf.save(`${safeName}_Template_${cols}x${rows}_A4.pdf`);
+    pdf.save(`${safeName}_Template_A4.pdf`);
   };
 
-  /* المصادقة والإضبارة */
+  /* ===== المصادقة والإضبارة ===== */
   document.getElementById("btnSignUp").onclick = async () => {
     const fullName = document.getElementById("regName").value.trim();
     const phone = document.getElementById("regPhone").value.trim();
