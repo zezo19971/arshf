@@ -95,7 +95,7 @@
   dialog.small{width:min(92vw,400px)}
   #viewImg{display:block;width:100%;height:66vh;object-fit:contain;background:#f6f8fb;border-radius:10px;margin:10px 0}
   .opts{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:10px 0}
-  .opts select{width:auto;min-height:40px}
+  .opts input[type=number]{width:80px;min-height:42px;text-align:center}
   #pages{max-height:58vh;overflow:auto;background:#dfe5ec;padding:14px;border-radius:10px}
   .page{background:#fff;width:100%;max-width:430px;margin:0 auto 14px;aspect-ratio:210/297;padding:2.7%;display:grid;gap:1%;box-shadow:0 4px 16px rgba(0,0,0,.15)}
   .cell{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;border:1px solid transparent;overflow:hidden}
@@ -243,17 +243,9 @@
     <button type="button" class="light" data-close>إغلاق ✕</button>
   </div>
   <div class="opts">
-    <label>الصور في الورقة:
-      <select id="layout">
-        <option value="auto">تلقائي</option>
-        <option value="1x1">1</option>
-        <option value="1x2">2</option>
-        <option value="2x2">4</option>
-        <option value="2x3">6</option>
-        <option value="3x3">9</option>
-        <option value="4x4">16</option>
-      </select>
-    </label>
+    <label>عدد الأعمدة: <input type="number" id="cols" min="1" max="20" inputmode="numeric"></label>
+    <label>عدد الصفوف: <input type="number" id="rows" min="1" max="20" inputmode="numeric"></label>
+    <button type="button" id="btnAuto" class="light">توزيع تلقائي</button>
     <label><input type="checkbox" id="borders" checked> إظهار الحدود</label>
   </div>
   <div id="pages"></div>
@@ -830,19 +822,23 @@
 
   const selectedDocs = () => state.docs.filter(d => state.selected.has(d.id));
 
-  function layoutFor(count) {
-    let value = $("layout").value;
-    if (value === "auto") {
-      value = count === 1 ? "1x1" : count === 2 ? "1x2" : count <= 4 ? "2x2"
-            : count <= 6 ? "2x3" : count <= 9 ? "3x3" : "4x4";
-    }
-    const [cols, rows] = value.split("x").map(Number);
-    return { cols, rows };
+  // يختار توزيعاً مبدئياً حسب العدد، والمستخدم يغيره كما يريد
+  function autoLayout() {
+    const n = state.selected.size;
+    const [c, r] = n === 1 ? [1, 1] : n === 2 ? [1, 2] : n <= 4 ? [2, 2]
+                 : n <= 6 ? [2, 3] : n <= 9 ? [3, 3] : [4, 4];
+    $("cols").value = c;
+    $("rows").value = r;
+  }
+
+  function layoutFor() {
+    const read = id => Math.min(20, Math.max(1, parseInt($(id).value, 10) || 1));
+    return { cols: read("cols"), rows: read("rows") };
   }
 
   function renderPreview() {
     const items = selectedDocs();
-    const { cols, rows } = layoutFor(items.length);
+    const { cols, rows } = layoutFor();
     const perPage = cols * rows;
     const pages = [];
     for (let start = 0; start < items.length; start += perPage) {
@@ -862,15 +858,19 @@
       pages.push(page);
     }
     $("pages").replaceChildren(...pages);
-    $("printInfo").textContent = `عدد الصور: ${items.length} · عدد الأوراق: ${pages.length}`;
+    $("printInfo").textContent = `عدد الصور: ${items.length} · ${cols} أعمدة × ${rows} صفوف · عدد الأوراق: ${pages.length}`;
   }
 
-  $("btnPrint").onclick = () => { $("layout").value = "auto"; renderPreview(); $("printer").showModal(); };
-  $("layout").onchange = renderPreview;
+  $("btnPrint").onclick = () => { autoLayout(); renderPreview(); $("printer").showModal(); };
+  $("cols").oninput = renderPreview;
+  $("rows").oninput = renderPreview;
+  // تصحيح القيمة الفارغة أو الخارجة عن الحد بعد الانتهاء من الكتابة
+  ["cols", "rows"].forEach(id => $(id).onchange = () => { $(id).value = layoutFor()[id]; });
+  $("btnAuto").onclick = () => { autoLayout(); renderPreview(); };
   $("borders").onchange = renderPreview;
   $("btnExport").onclick = () => withButton($("btnExport"), async () => {
     const items = selectedDocs();
-    const { cols, rows } = layoutFor(items.length);
+    const { cols, rows } = layoutFor();
     try {
       await makePdf(items, cols, rows, $("borders").checked, `${safeName()}_صور_A4.pdf`);
       toast("تم حفظ ملف PDF");
