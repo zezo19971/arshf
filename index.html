@@ -22,7 +22,7 @@
     background: var(--bg);
     color: var(--ink);
   }
-  .container { max-width: 1020px; margin: 24px auto; padding: 0 14px; }
+  .container { max-width: 1080px; margin: 24px auto; padding: 0 14px; }
   .card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -45,7 +45,6 @@
     min-width: 190px;
     background: #fff;
   }
-  input[type="number"] { width: 82px; background: #fff; }
   button { cursor: pointer; border: none; background: var(--primary); color: #fff; font-weight: 600; }
   button.secondary { background: #e2e8f0; color: #0f172a; }
   button.danger { background: var(--danger); }
@@ -70,29 +69,6 @@
     font-size: 12px;
     font-weight: 700;
   }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 14px;
-    margin-top: 14px;
-  }
-  .doc-card {
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px;
-    background: #fafcff;
-  }
-  .doc-card img {
-    width: 100%;
-    height: 240px;
-    object-fit: contain;
-    background: #fff;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    cursor: pointer;
-  }
-  .doc-actions { display: flex; gap: 6px; margin-top: 8px; }
-  .doc-actions button { flex: 1; padding: 7px; font-size: 12px; }
   .help-box {
     margin-top: 14px;
     padding: 12px;
@@ -148,142 +124,136 @@
     margin-top: 12px;
   }
 
-  /* ===== مصمم قالب A4 (مطوّر) ===== */
-  .tpl-controls {
-    background: #f8fafc;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px;
-    margin-bottom: 14px;
-  }
-  .a4-sheet {
-    width: 100%;
-    max-width: 720px;
-    aspect-ratio: 210 / 297;
-    margin: 0 auto;
-    background: #fff;
-    border: 1px solid #94a3b8;
-    box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14);
-    padding: 18px;
-    position: relative;
-    user-select: none;
-    overflow: hidden;
-  }
-  .tpl-cell {
-    position: absolute;
-    background: #ffffff;
-    border: 1px dashed #cbd5e1;
-    border-radius: 6px;
-    overflow: hidden;
+  /* ===== نظام المجلدات ===== */
+  .folders-bar {
     display: flex;
-    flex-direction: column;
-    transition: box-shadow 0.15s;
-  }
-  .a4-sheet.no-borders .tpl-cell { border-color: transparent; }
-  .tpl-cell.selected {
-    outline: 2px solid var(--primary);
-    outline-offset: -2px;
-    z-index: 5;
-  }
-
-  /* حاوية الصورة: تأخذ كل المساحة المتبقية فوق حقل التسمية */
-  .tpl-img-wrap {
-    position: relative;
-    flex: 1 1 auto;
-    min-height: 0;          /* ضروري داخل flex حتى لا تتجاوز الصورة الحد */
-    background: #f8fafc;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-  }
-  .tpl-img-wrap img {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-  .tpl-img-wrap img.fill { object-fit: cover; }
-  .tpl-img-wrap img.contain { object-fit: contain; }
-
-  .tpl-empty {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    color: #94a3b8;
-    padding: 4px;
-    text-align: center;
-    min-height: 0;
-  }
-  .tpl-label-input {
-    position: relative;
-    z-index: 2;
-    width: 100%;
-    border: none;
-    border-top: 1px solid #e2e8f0;
-    border-radius: 0;
-    padding: 3px 6px;
-    font-size: 11px;
-    background: rgba(255,255,255,0.96);
-    flex: 0 0 auto;
-  }
-  .tpl-actions {
-    position: absolute;
-    top: 4px;
-    left: 4px;
-    display: flex;
-    gap: 4px;
-    z-index: 6;
-  }
-  .tpl-actions button { padding: 3px 6px; font-size: 10px; border-radius: 5px; }
-
-  /* مقابض تغيير الحجم */
-  .tpl-resizer {
-    position: absolute;
-    z-index: 10;
-    background: var(--primary);
-    opacity: 0.85;
-    touch-action: none;
-  }
-  .tpl-resizer:hover { opacity: 1; }
-  .tpl-resizer.e { top: 0; bottom: 0; right: -3px; width: 6px; cursor: ew-resize; }
-  .tpl-resizer.w { top: 0; bottom: 0; left: -3px; width: 6px; cursor: ew-resize; }
-  .tpl-resizer.s { left: 0; right: 0; bottom: -3px; height: 6px; cursor: ns-resize; }
-  .tpl-resizer.n { left: 0; right: 0; top: -3px; height: 6px; cursor: ns-resize; }
-  .tpl-resizer.se { right: -4px; bottom: -4px; width: 12px; height: 12px; cursor: nwse-resize; border-radius: 50%; }
-  .tpl-resizer.sw { left: -4px; bottom: -4px; width: 12px; height: 12px; cursor: nesw-resize; border-radius: 50%; }
-
-  /* شريط أدوات الخلية */
-  .cell-toolbar {
-    position: absolute;
-    bottom: 26px;      /* فوق حقل التسمية */
-    right: 4px;
-    display: flex;
-    gap: 4px;
-    z-index: 6;
-    background: rgba(255,255,255,0.94);
-    padding: 3px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-  }
-  .cell-toolbar select { padding: 2px 4px; font-size: 10px; border-radius: 4px; width: auto; }
-
-  .picker-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
     gap: 8px;
-    margin-top: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 12px;
   }
-  .picker-grid img {
+  .folder-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #eef2f7;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 10px 5px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s;
+  }
+  .folder-chip:hover { background: #e2e8f0; }
+  .folder-chip.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .folder-chip .count {
+    background: rgba(255,255,255,0.3);
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .folder-chip.active .count { background: rgba(255,255,255,0.25); }
+  .folder-chip .del-folder {
+    background: transparent;
+    color: inherit;
+    padding: 0 3px;
+    font-size: 14px;
+    line-height: 1;
+    opacity: 0.7;
+  }
+  .folder-chip .del-folder:hover { opacity: 1; color: var(--danger); }
+  .folder-chip.active .del-folder:hover { color: #fff; }
+
+  /* ===== شبكة الصور مع تحديد ===== */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .doc-card {
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    background: #fafcff;
+    position: relative;
+    transition: all 0.15s;
+  }
+  .doc-card.selected {
+    border-color: var(--primary);
+    background: #e6f2fa;
+    box-shadow: 0 0 0 2px rgba(15,92,141,0.15);
+  }
+  .doc-card img {
     width: 100%;
-    height: 110px;
+    height: 200px;
     object-fit: contain;
-    background: #f8fafc;
+    background: #fff;
     border: 1px solid var(--border);
     border-radius: 6px;
     cursor: pointer;
   }
+  .doc-select {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+    accent-color: var(--primary);
+  }
+  .doc-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .doc-actions button { flex: 1; padding: 7px; font-size: 12px; }
+
+  /* ===== معاينة ورقة A4 للطباعة التلقائية ===== */
+  .print-preview {
+    background: #fff;
+    border: 1px solid #94a3b8;
+    border-radius: 8px;
+    box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14);
+    padding: 12px;
+    margin: 0 auto;
+    max-width: 720px;
+    aspect-ratio: 210 / 297;
+    display: grid;
+    gap: 8px;
+  }
+  .print-cell {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .print-cell img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  /* ===== شريط الإجراءات السفلي ===== */
+  .action-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 12px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 14px;
+  }
+  .action-bar .spacer { flex: 1; }
 </style>
 </head>
 <body>
@@ -342,16 +312,30 @@
         </div>
       </div>
       <div class="row">
-        <button id="btnOpenTemplate" type="button" class="ok">قالب المستمسكات (A4)</button>
         <button id="btnLogout" class="secondary" type="button">خروج</button>
       </div>
     </div>
 
-    <div class="row">
+    <h3>المجلدات</h3>
+    <div id="foldersBar" class="folders-bar"></div>
+
+    <div class="action-bar">
+      <input id="newFolderName" type="text" placeholder="اسم المجلد الجديد (مثل: مستمسكات، كتب شكر...)" style="max-width:280px;">
+      <button id="btnAddFolder" type="button" class="ok">➕ إضافة مجلد</button>
+      <span class="spacer"></span>
       <input id="photoInput" type="file" accept="image/*" multiple>
-      <span class="muted">يتم ضغط الصور تلقائياً (1600px / جودة 0.84) لضمان وضوح الطباعة.</span>
     </div>
+    <div class="muted" id="activeFolderHint">—</div>
     <div id="uploadStatus" class="status"></div>
+
+    <div class="action-bar" id="selectionBar" style="margin-top:14px;">
+      <span class="muted">تحديد:</span>
+      <button id="btnSelectAll" type="button" class="secondary sm">تحديد الكل</button>
+      <button id="btnClearSel" type="button" class="secondary sm">إلغاء التحديد</button>
+      <span class="spacer"></span>
+      <span id="selCount" class="badge">0 محدد</span>
+      <button id="btnPrintSelected" type="button" class="ok">🖨️ طباعة المحدد في ورقة A4</button>
+    </div>
 
     <div id="docsGrid" class="grid"></div>
   </section>
@@ -370,50 +354,45 @@
   </div>
 </div>
 
-<!-- نافذة قالب المستمسكات A4 -->
-<div id="templateModal" class="modal hidden" role="dialog" aria-modal="true">
+<!-- نافذة معاينة الطباعة التلقائية -->
+<div id="printModal" class="modal hidden" role="dialog" aria-modal="true">
   <div class="modal-box">
     <div class="topbar" style="margin-bottom:10px; padding-bottom:10px;">
       <div>
-        <h3 style="margin:0;">قالب المستمسكات (ورقة A4)</h3>
-        <div class="muted">اضغط على أي خلية لتحديدها، ثم اسحب المقابض الزرقاء لتغيير حجمها. اختر "ملء" لتغطية الخلية بالكامل أو "احتواء" لإظهار الصورة كاملة.</div>
+        <h3 style="margin:0;">معاينة الطباعة (A4)</h3>
+        <div class="muted" id="printInfo">—</div>
       </div>
-      <button id="tplClose" type="button" class="secondary sm">إغلاق</button>
+      <button id="printClose" type="button" class="secondary sm">إغلاق</button>
     </div>
 
-    <div class="tpl-controls">
-      <div class="row">
-        <label class="muted">أعمدة: <input id="tplCols" type="number" min="1" max="4" value="2"></label>
-        <label class="muted">صفوف: <input id="tplRows" type="number" min="1" max="8" value="5"></label>
-        <label class="muted">المسافة (px): <input id="tplGap" type="number" min="0" max="28" value="8"></label>
-        <label class="muted"><input id="tplBorders" type="checkbox" checked> حدود الخلايا</label>
-        <button type="button" class="secondary sm" id="preset2x5">قالب 2×5 (عائلة)</button>
-        <button type="button" class="secondary sm" id="preset2x4">قالب 2×4</button>
-        <button type="button" class="secondary sm" id="preset1x2">قالب 1×2</button>
-        <button type="button" class="danger sm" id="tplClearAll">تفريغ الكل</button>
-      </div>
+    <div class="row" style="margin-bottom:10px;">
+      <label class="muted">عدد الأعمدة:
+        <select id="printCols">
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+        </select>
+      </label>
+      <label class="muted">عدد الصفوف:
+        <select id="printRows">
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+        </select>
+      </label>
+      <label class="muted"><input id="printBorders" type="checkbox" checked> إظهار الحدود</label>
+      <button id="btnAutoFit" type="button" class="secondary sm">توزيع تلقائي حسب العدد</button>
     </div>
 
-    <div id="a4Sheet" class="a4-sheet"></div>
+    <div id="printPreview" class="print-preview"></div>
 
     <div class="modal-bar">
-      <button id="tplExportPdf" type="button" class="ok">حفظ القالب PDF (A4)</button>
+      <button id="printExport" type="button" class="ok">حفظ PDF (A4)</button>
     </div>
   </div>
 </div>
-
-<!-- نافذة اختيار صورة من الإضبارة لخلية القالب -->
-<div id="pickerModal" class="modal hidden" role="dialog" aria-modal="true">
-  <div class="modal-box" style="max-width:640px;">
-    <h3>اختر صورة من الإضبارة</h3>
-    <div id="pickerGrid" class="picker-grid"></div>
-    <div class="modal-bar">
-      <button id="pickerClose" type="button" class="secondary">إلغاء</button>
-    </div>
-  </div>
-</div>
-
-<input id="cellCameraInput" type="file" accept="image/*" capture="environment" class="hidden">
 
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script type="module">
@@ -423,7 +402,8 @@
     signOut, onAuthStateChanged, sendPasswordResetEmail
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import {
-    getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp
+    getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, deleteDoc,
+    query, orderBy, serverTimestamp
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
@@ -446,29 +426,26 @@
   let currentUid = null;
   let currentEmpName = "";
   let activeDoc = null;
-  let currentDocs = [];
-  let pendingCellIdx = null;
-
-  /* حالة قالب A4 */
-  let tplCells = [];
-  let selectedCellIdx = null;
-  let sheetRect = { w: 720, h: 1018 };
+  let currentFolders = [];      // [{id, name, count}]
+  let activeFolderId = null;
+  let currentDocs = [];          // صور المجلد النشط
+  let selectedDocIds = new Set();
+  let printDocs = [];            // الصور المختارة للمعاينة
 
   const authView = document.getElementById("authView");
   const dossierView = document.getElementById("dossierView");
   const authStatus = document.getElementById("authStatus");
   const imgModal = document.getElementById("imgModal");
   const modalImg = document.getElementById("modalImg");
-  const templateModal = document.getElementById("templateModal");
-  const pickerModal = document.getElementById("pickerModal");
-  const a4Sheet = document.getElementById("a4Sheet");
-  const cellCameraInput = document.getElementById("cellCameraInput");
+  const printModal = document.getElementById("printModal");
+  const printPreview = document.getElementById("printPreview");
 
   const setStatus = (el, msg, type = "") => {
     el.textContent = msg;
     el.className = "status " + type;
   };
 
+  /* ===== المصادقة ===== */
   const tabLogin = document.getElementById("tabLogin");
   const tabRegister = document.getElementById("tabRegister");
   const loginBox = document.getElementById("loginBox");
@@ -538,8 +515,196 @@
     pdf.save(fileName);
   }
 
+  /* ===== المجلدات ===== */
+  async function loadFolders() {
+    const q = query(collection(db, USERS_COLLECTION, currentUid, "folders"), orderBy("createdAt", "asc"));
+    const snaps = await getDocs(q);
+    currentFolders = [];
+    for (const d of snaps.docs) {
+      const data = d.data();
+      // عدّ الصور داخل المجلد
+      const fSnap = await getDocs(collection(db, USERS_COLLECTION, currentUid, "folders", d.id, "files"));
+      currentFolders.push({ id: d.id, name: data.name, count: fSnap.size });
+    }
+
+    // إذا لا توجد مجلدات، أنشئ مجلد "مستمسكات" افتراضي
+    if (currentFolders.length === 0) {
+      const ref = await addDoc(collection(db, USERS_COLLECTION, currentUid, "folders"), {
+        name: "مستمسكات", createdAt: serverTimestamp()
+      });
+      currentFolders.push({ id: ref.id, name: "مستمسكات", count: 0 });
+    }
+
+    if (!activeFolderId || !currentFolders.some(f => f.id === activeFolderId)) {
+      activeFolderId = currentFolders[0].id;
+    }
+    renderFoldersBar();
+  }
+
+  function renderFoldersBar() {
+    const bar = document.getElementById("foldersBar");
+    bar.innerHTML = "";
+    currentFolders.forEach(f => {
+      const chip = document.createElement("div");
+      chip.className = "folder-chip" + (f.id === activeFolderId ? " active" : "");
+      chip.innerHTML = `
+        <span>📁 ${f.name}</span>
+        <span class="count">${f.count}</span>
+        <button type="button" class="del-folder" title="حذف المجلد">×</button>
+      `;
+      chip.onclick = (e) => {
+        if (e.target.closest(".del-folder")) return;
+        activeFolderId = f.id;
+        selectedDocIds.clear();
+        renderFoldersBar();
+        updateActiveFolderHint();
+        loadDocuments();
+      };
+      chip.querySelector(".del-folder").onclick = async (e) => {
+        e.stopPropagation();
+        await deleteFolder(f.id, f.name);
+      };
+      bar.appendChild(chip);
+    });
+  }
+
+  function updateActiveFolderHint() {
+    const f = currentFolders.find(x => x.id === activeFolderId);
+    document.getElementById("activeFolderHint").textContent =
+      f ? `المجلد النشط: ${f.name}` : "—";
+  }
+
+  async function deleteFolder(folderId, name) {
+    if (!confirm(`حذف المجلد "${name}" وكل صوره نهائياً؟`)) return;
+    try {
+      // احذف صور المجلد من السيرفر + Firestore
+      const filesSnap = await getDocs(collection(db, USERS_COLLECTION, currentUid, "folders", folderId, "files"));
+      for (const d of filesSnap.docs) {
+        const item = d.data();
+        if (item.filename) {
+          try {
+            await fetch(DELETE_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ filename: item.filename })
+            });
+          } catch {}
+        }
+        await deleteDoc(doc(db, USERS_COLLECTION, currentUid, "folders", folderId, "files", d.id));
+      }
+      await deleteDoc(doc(db, USERS_COLLECTION, currentUid, "folders", folderId));
+      if (activeFolderId === folderId) activeFolderId = null;
+      selectedDocIds.clear();
+      await loadFolders();
+      await loadDocuments();
+    } catch (err) {
+      alert("تعذر حذف المجلد: " + err.message);
+    }
+  }
+
+  document.getElementById("btnAddFolder").onclick = async () => {
+    const input = document.getElementById("newFolderName");
+    const name = input.value.trim();
+    if (!name) { alert("اكتب اسم المجلد أولاً"); return; }
+    try {
+      const ref = await addDoc(collection(db, USERS_COLLECTION, currentUid, "folders"), {
+        name, createdAt: serverTimestamp()
+      });
+      input.value = "";
+      activeFolderId = ref.id;
+      selectedDocIds.clear();
+      await loadFolders();
+      updateActiveFolderHint();
+      await loadDocuments();
+    } catch (err) {
+      alert("تعذر إضافة المجلد: " + err.message);
+    }
+  };
+
+  /* ===== الصور داخل المجلد النشط ===== */
+  async function loadDocuments() {
+    const grid = document.getElementById("docsGrid");
+    grid.innerHTML = "";
+    currentDocs = [];
+    selectedDocIds.clear();
+    updateSelCount();
+
+    if (!activeFolderId) {
+      grid.innerHTML = `<p class="muted">أنشئ مجلداً أولاً.</p>`;
+      return;
+    }
+
+    const q = query(
+      collection(db, USERS_COLLECTION, currentUid, "folders", activeFolderId, "files"),
+      orderBy("createdAt", "desc")
+    );
+    const snaps = await getDocs(q);
+
+    if (snaps.empty) {
+      grid.innerHTML = `<p class="muted">لا توجد صور في هذا المجلد. استخدم زر اختيار الملفات أعلاه.</p>`;
+      return;
+    }
+
+    snaps.forEach(d => {
+      const item = d.data();
+      currentDocs.push({ id: d.id, ...item });
+
+      const card = document.createElement("div");
+      card.className = "doc-card";
+      card.dataset.docId = d.id;
+      card.innerHTML = `
+        <input type="checkbox" class="doc-select" title="تحديد للطباعة">
+        <img src="${item.url}" alt="وثيقة">
+        <div class="doc-actions">
+          <button type="button" class="ok btn-pdf-one">PDF (A4)</button>
+          <button type="button" class="danger btn-del-one">حذف</button>
+        </div>
+      `;
+      const cb = card.querySelector(".doc-select");
+      cb.onchange = () => {
+        if (cb.checked) selectedDocIds.add(d.id);
+        else selectedDocIds.delete(d.id);
+        card.classList.toggle("selected", cb.checked);
+        updateSelCount();
+      };
+      card.querySelector("img").onclick = () => {
+        activeDoc = { id: d.id, item };
+        modalImg.src = item.url;
+        imgModal.classList.remove("hidden");
+      };
+      card.querySelector(".btn-pdf-one").onclick = async () => {
+        const safeName = (currentEmpName || "employee").replace(/[^\w\u0600-\u06FF-]+/g, "_");
+        try { await downloadImageAsA4Pdf(item.url, `${safeName}_A4.pdf`); }
+        catch (err) { alert("تعذر حفظ PDF: " + err.message); }
+      };
+      card.querySelector(".btn-del-one").onclick = () => deleteSingleDoc(d.id, item);
+      grid.appendChild(card);
+    });
+  }
+
+  function updateSelCount() {
+    document.getElementById("selCount").textContent = `${selectedDocIds.size} محدد`;
+  }
+
+  document.getElementById("btnSelectAll").onclick = () => {
+    document.querySelectorAll(".doc-card").forEach(card => {
+      const cb = card.querySelector(".doc-select");
+      if (cb) { cb.checked = true; card.classList.add("selected"); }
+      selectedDocIds.add(card.dataset.docId);
+    });
+    updateSelCount();
+  };
+  document.getElementById("btnClearSel").onclick = () => {
+    document.querySelectorAll(".doc-card").forEach(card => {
+      const cb = card.querySelector(".doc-select");
+      if (cb) { cb.checked = false; card.classList.remove("selected"); }
+    });
+    selectedDocIds.clear();
+    updateSelCount();
+  };
+
   async function deleteSingleDoc(docId, item) {
-    if (!confirm("هل تريد حذف هذه الصورة من الإضبارة والسيرفر نهائياً؟")) return;
+    if (!confirm("هل تريد حذف هذه الصورة من المجلد والسيرفر نهائياً؟")) return;
     try {
       if (item.filename) {
         await fetch(DELETE_URL, {
@@ -548,9 +713,10 @@
           body: JSON.stringify({ filename: item.filename })
         });
       }
-      await deleteDoc(doc(db, USERS_COLLECTION, currentUid, "files", docId));
+      await deleteDoc(doc(db, USERS_COLLECTION, currentUid, "folders", activeFolderId, "files", docId));
       imgModal.classList.add("hidden");
       activeDoc = null;
+      await loadFolders();
       await loadDocuments();
     } catch (err) {
       alert("تعذر حذف الصورة: " + err.message);
@@ -568,314 +734,152 @@
     if (activeDoc) deleteSingleDoc(activeDoc.id, activeDoc.item);
   };
 
-  /* ===== منطق قالب المستمسكات A4 ===== */
-  function getGridConfig() {
-    const cols = Math.max(1, Math.min(4, parseInt(document.getElementById("tplCols").value, 10) || 2));
-    const rows = Math.max(1, Math.min(8, parseInt(document.getElementById("tplRows").value, 10) || 5));
-    const gap = Math.max(0, Math.min(28, parseInt(document.getElementById("tplGap").value, 10) || 8));
-    const borders = document.getElementById("tplBorders").checked;
-    return { cols, rows, gap, borders };
-  }
+  /* ===== رفع الصور ===== */
+  document.getElementById("photoInput").onchange = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length || !currentUid || !activeFolderId) return;
+    const status = document.getElementById("uploadStatus");
 
-  function measureSheet() {
-    const rect = a4Sheet.getBoundingClientRect();
-    const style = getComputedStyle(a4Sheet);
-    const padL = parseFloat(style.paddingLeft) || 0;
-    const padR = parseFloat(style.paddingRight) || 0;
-    const padT = parseFloat(style.paddingTop) || 0;
-    const padB = parseFloat(style.paddingBottom) || 0;
-    sheetRect.w = Math.max(100, rect.width - padL - padR);
-    sheetRect.h = Math.max(100, rect.height - padT - padB);
-  }
+    for (let i = 0; i < files.length; i++) {
+      setStatus(status, `جاري ضغط ورفع الصورة ${i + 1} من ${files.length}...`);
+      try {
+        const { blobPromise } = await compressToDataUrl(files[i], 1600, 0.84);
+        const blob = await blobPromise;
+        const fd = new FormData();
+        fd.append("file", blob, `doc_${i + 1}.jpg`);
+        fd.append("uid", currentUid);
 
-  function autoLayoutCells(cols, rows, gap) {
-    const total = cols * rows;
-    const W = sheetRect.w, H = sheetRect.h;
-    const cellW = (W - gap * (cols - 1)) / cols;
-    const cellH = (H - gap * (rows - 1)) / rows;
+        const res = await fetch(UPLOAD_URL, { method: "POST", body: fd });
+        const rawText = await res.text();
+        let out;
+        try { out = JSON.parse(rawText); }
+        catch { setStatus(status, `رد غير متوقع من السيرفر: ${rawText.slice(0, 180)}`, "err"); return; }
 
-    while (tplCells.length < total) {
-      tplCells.push({ src: "", label: "", fit: "cover", x: 0, y: 0, w: 0, h: 0, _custom: false });
-    }
-    if (tplCells.length > total) tplCells.length = total;
+        if (!out.ok) { setStatus(status, `فشل رفع الصورة ${i + 1}: ${out.error || "خطأ"}`, "err"); return; }
 
-    for (let i = 0; i < total; i++) {
-      const r = Math.floor(i / cols), c = i % cols;
-      const cell = tplCells[i];
-      if (!cell._custom) {
-        cell.x = c * (cellW + gap);
-        cell.y = r * (cellH + gap);
-        cell.w = cellW;
-        cell.h = cellH;
-      }
-    }
-  }
-
-  function renderTemplateSheet() {
-    const { cols, rows, gap, borders } = getGridConfig();
-
-    if (a4Sheet.offsetParent === null) return;
-    measureSheet();
-
-    autoLayoutCells(cols, rows, gap);
-    a4Sheet.classList.toggle("no-borders", !borders);
-    a4Sheet.innerHTML = "";
-
-    tplCells.forEach((cell, idx) => {
-      const el = document.createElement("div");
-      el.className = "tpl-cell" + (selectedCellIdx === idx ? " selected" : "");
-      el.style.left = cell.x + "px";
-      el.style.top = cell.y + "px";
-      el.style.width = cell.w + "px";
-      el.style.height = cell.h + "px";
-
-      el.innerHTML = `
-        <div class="tpl-actions">
-          <button type="button" class="ok sm btn-cam" title="كاميرا / ملف">كاميرا</button>
-          <button type="button" class="secondary sm btn-pick" title="من الإضبارة">إضبارة</button>
-          ${cell.src ? `<button type="button" class="danger sm btn-clr" title="مسح">×</button>` : ""}
-        </div>
-
-        ${cell.src
-          ? `<div class="tpl-img-wrap">
-               <img src="${cell.src}" class="${cell.fit === "cover" ? "fill" : "contain"}" alt="خانة ${idx + 1}">
-             </div>`
-          : `<div class="tpl-empty">خانة ${idx + 1}</div>`}
-
-        <input class="tpl-label-input" type="text" placeholder="تسمية اختيارية (وجه / ظهر)" value="${(cell.label || "").replace(/"/g, "&quot;")}">
-
-        <div class="cell-toolbar">
-          <select class="sel-fit" title="طريقة ملء الخلية">
-            <option value="cover" ${cell.fit === "cover" ? "selected" : ""}>ملء</option>
-            <option value="contain" ${cell.fit === "contain" ? "selected" : ""}>احتواء</option>
-          </select>
-        </div>
-
-        ${selectedCellIdx === idx ? `
-          <div class="tpl-resizer e" data-dir="e"></div>
-          <div class="tpl-resizer w" data-dir="w"></div>
-          <div class="tpl-resizer s" data-dir="s"></div>
-          <div class="tpl-resizer n" data-dir="n"></div>
-          <div class="tpl-resizer se" data-dir="se"></div>
-          <div class="tpl-resizer sw" data-dir="sw"></div>
-        ` : ""}
-      `;
-
-      el.onclick = (e) => {
-        if (e.target.closest("button") || e.target.closest("input") || e.target.closest("select") || e.target.closest(".tpl-resizer")) return;
-        selectedCellIdx = idx;
-        renderTemplateSheet();
-      };
-
-      el.querySelector(".btn-cam").onclick = (e) => {
-        e.stopPropagation();
-        pendingCellIdx = idx;
-        cellCameraInput.value = "";
-        cellCameraInput.click();
-      };
-      el.querySelector(".btn-pick").onclick = (e) => {
-        e.stopPropagation();
-        pendingCellIdx = idx;
-        openPickerModal();
-      };
-      const clrBtn = el.querySelector(".btn-clr");
-      if (clrBtn) clrBtn.onclick = (e) => {
-        e.stopPropagation();
-        tplCells[idx].src = "";
-        renderTemplateSheet();
-      };
-
-      el.querySelector(".tpl-label-input").oninput = (e) => { tplCells[idx].label = e.target.value; };
-
-      const fitSel = el.querySelector(".sel-fit");
-      fitSel.onchange = (e) => {
-        tplCells[idx].fit = e.target.value;
-        renderTemplateSheet();
-      };
-      fitSel.onclick = (e) => e.stopPropagation();
-
-      el.querySelectorAll(".tpl-resizer").forEach(handle => {
-        handle.addEventListener("pointerdown", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          const dir = handle.dataset.dir;
-          const startX = ev.clientX, startY = ev.clientY;
-          const startW = tplCells[idx].w, startH = tplCells[idx].h;
-          const startL = tplCells[idx].x, startT = tplCells[idx].y;
-
-          const onMove = (m) => {
-            const dx = m.clientX - startX, dy = m.clientY - startY;
-            const cell = tplCells[idx];
-            cell._custom = true;
-
-            if (dir.includes("e")) cell.w = Math.max(30, startW + dx);
-            if (dir.includes("s")) cell.h = Math.max(30, startH + dy);
-            if (dir.includes("w")) {
-              const newW = Math.max(30, startW - dx);
-              cell.x = startL + (startW - newW);
-              cell.w = newW;
-            }
-            if (dir.includes("n")) {
-              const newH = Math.max(30, startH - dy);
-              cell.y = startT + (startH - newH);
-              cell.h = newH;
-            }
-            renderTemplateSheet();
-          };
-          const onUp = () => {
-            window.removeEventListener("pointermove", onMove);
-            window.removeEventListener("pointerup", onUp);
-          };
-          window.addEventListener("pointermove", onMove);
-          window.addEventListener("pointerup", onUp);
+        await addDoc(collection(db, USERS_COLLECTION, currentUid, "folders", activeFolderId, "files"), {
+          url: out.url, filename: out.filename, createdAt: serverTimestamp()
         });
-      });
-
-      a4Sheet.appendChild(el);
-    });
-  }
-
-  function openPickerModal() {
-    const grid = document.getElementById("pickerGrid");
-    grid.innerHTML = "";
-    if (!currentDocs.length) {
-      grid.innerHTML = `<p class="muted">لا توجد صور مرفوعة في الإضبارة حالياً.</p>`;
-    } else {
-      currentDocs.forEach(item => {
-        const img = document.createElement("img");
-        img.src = item.url;
-        img.onclick = () => {
-          if (pendingCellIdx !== null) {
-            tplCells[pendingCellIdx].src = item.url;
-            pickerModal.classList.add("hidden");
-            renderTemplateSheet();
-          }
-        };
-        grid.appendChild(img);
-      });
-    }
-    pickerModal.classList.remove("hidden");
-  }
-
-  cellCameraInput.onchange = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file || pendingCellIdx === null) return;
-    const { dataUrl } = await compressToDataUrl(file, 1600, 0.84);
-    tplCells[pendingCellIdx].src = dataUrl;
-    renderTemplateSheet();
-  };
-
-  document.getElementById("btnOpenTemplate").onclick = () => {
-    selectedCellIdx = null;
-    templateModal.classList.remove("hidden");
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => renderTemplateSheet());
-    });
-  };
-  document.getElementById("tplClose").onclick = () => templateModal.classList.add("hidden");
-  document.getElementById("pickerClose").onclick = () => pickerModal.classList.add("hidden");
-
-  ["tplCols", "tplRows", "tplGap", "tplBorders"].forEach(id => {
-    document.getElementById(id).onchange = () => {
-      if (id === "tplCols" || id === "tplRows") {
-        tplCells.forEach(c => { c._custom = false; });
-        selectedCellIdx = null;
+      } catch (err) {
+        setStatus(status, `حدث خطأ أثناء رفع الصورة ${i + 1}: ${err.message}`, "err");
+        return;
       }
-      renderTemplateSheet();
-    };
-  });
+    }
 
-  function applyPreset(cols, rows) {
-    document.getElementById("tplCols").value = cols;
-    document.getElementById("tplRows").value = rows;
-    tplCells.forEach(c => { c._custom = false; });
-    selectedCellIdx = null;
-    renderTemplateSheet();
-  }
-  document.getElementById("preset2x5").onclick = () => applyPreset(2, 5);
-  document.getElementById("preset2x4").onclick = () => applyPreset(2, 4);
-  document.getElementById("preset1x2").onclick = () => applyPreset(1, 2);
-  document.getElementById("tplClearAll").onclick = () => {
-    tplCells = [];
-    selectedCellIdx = null;
-    renderTemplateSheet();
+    setStatus(status, "تم رفع جميع الصور وحفظها بنجاح.", "ok");
+    e.target.value = "";
+    await loadFolders();
+    await loadDocuments();
   };
 
-  window.addEventListener("resize", () => {
-    if (!templateModal.classList.contains("hidden")) renderTemplateSheet();
-  });
+  /* ===== الطباعة التلقائية لعدة صور ===== */
+  document.getElementById("btnPrintSelected").onclick = () => {
+    if (selectedDocIds.size === 0) {
+      alert("حدد صورة واحدة على الأقل أولاً (استخدم مربع التحديد على كل صورة).");
+      return;
+    }
+    printDocs = currentDocs.filter(d => selectedDocIds.has(d.id));
+    autoFitGrid(printDocs.length);
+    document.getElementById("printInfo").textContent =
+      `عدد الصور: ${printDocs.length} — يمكنك تغيير الأعمدة/الصفوف ثم الحفظ.`;
+    renderPrintPreview();
+    printModal.classList.remove("hidden");
+  };
 
-  document.getElementById("tplExportPdf").onclick = async () => {
+  function autoFitGrid(count) {
+    // اختر أقرب شبكة مناسبة
+    let cols = 2, rows = 2;
+    if (count === 1) { cols = 1; rows = 1; }
+    else if (count === 2) { cols = 1; rows = 2; }
+    else if (count === 3) { cols = 1; rows = 3; }
+    else if (count === 4) { cols = 2; rows = 2; }
+    else if (count <= 6) { cols = 2; rows = 3; }
+    else if (count <= 9) { cols = 3; rows = 3; }
+    else if (count <= 12) { cols = 3; rows = 4; }
+    else if (count <= 16) { cols = 4; rows = 4; }
+    else { cols = 4; rows = Math.ceil(count / 4); }
+    document.getElementById("printCols").value = cols;
+    document.getElementById("printRows").value = rows;
+  }
+
+  function getPrintConfig() {
+    const cols = Math.max(1, Math.min(4, parseInt(document.getElementById("printCols").value, 10) || 2));
+    const rows = Math.max(1, Math.min(6, parseInt(document.getElementById("printRows").value, 10) || 2));
+    const borders = document.getElementById("printBorders").checked;
+    return { cols, rows, borders };
+  }
+
+  function renderPrintPreview() {
+    const { cols, rows, borders } = getPrintConfig();
+    printPreview.innerHTML = "";
+    printPreview.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    printPreview.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+    printPreview.style.gap = "8px";
+
+    const total = cols * rows;
+    for (let i = 0; i < total; i++) {
+      const cell = document.createElement("div");
+      cell.className = "print-cell";
+      if (!borders) cell.style.borderColor = "transparent";
+      const doc = printDocs[i];
+      if (doc) {
+        const img = document.createElement("img");
+        img.src = doc.url;
+        img.alt = `صورة ${i + 1}`;
+        cell.appendChild(img);
+      } else {
+        cell.innerHTML = `<span class="muted" style="font-size:11px;">—</span>`;
+      }
+      printPreview.appendChild(cell);
+    }
+  }
+
+  document.getElementById("printCols").onchange = renderPrintPreview;
+  document.getElementById("printRows").onchange = renderPrintPreview;
+  document.getElementById("printBorders").onchange = renderPrintPreview;
+  document.getElementById("btnAutoFit").onclick = () => {
+    autoFitGrid(printDocs.length);
+    renderPrintPreview();
+  };
+  document.getElementById("printClose").onclick = () => printModal.classList.add("hidden");
+
+  document.getElementById("printExport").onclick = async () => {
+    const { cols, rows, borders } = getPrintConfig();
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const pageW = 210, pageH = 297;
-    const borders = document.getElementById("tplBorders").checked;
+    const pageW = 210, pageH = 297, margin = 8, gapMm = 2;
+    const cellW = (pageW - margin * 2 - gapMm * (cols - 1)) / cols;
+    const cellH = (pageH - margin * 2 - gapMm * (rows - 1)) / rows;
 
-    const scaleX = pageW / sheetRect.w;
-    const scaleY = pageH / sheetRect.h;
-
-    for (let i = 0; i < tplCells.length; i++) {
-      const cell = tplCells[i];
-      if (!cell.w || !cell.h) continue;
-
-      const x = cell.x * scaleX;
-      const y = cell.y * scaleY;
-      const w = cell.w * scaleX;
-      const h = cell.h * scaleY;
+    const total = cols * rows;
+    for (let i = 0; i < total; i++) {
+      const r = Math.floor(i / cols), c = i % cols;
+      const x = margin + c * (cellW + gapMm);
+      const y = margin + r * (cellH + gapMm);
 
       if (borders) {
         pdf.setDrawColor(180);
-        pdf.rect(x, y, w, h);
+        pdf.rect(x, y, cellW, cellH);
       }
 
-      if (cell.src) {
-        try {
-          const img = await loadImageCors(cell.src);
-          const labelH = cell.label ? 5 : 0;
-          const availW = w - 1;
-          const availH = h - labelH - 1;
-
-          if (cell.fit === "cover") {
-            const ratio = Math.max(availW / img.width, availH / img.height);
-            const srcW = availW / ratio;
-            const srcH = availH / ratio;
-            const sx = (img.width - srcW) / 2;
-            const sy = (img.height - srcH) / 2;
-            const cvs = document.createElement("canvas");
-            cvs.width = Math.max(1, Math.round(availW * 6));
-            cvs.height = Math.max(1, Math.round(availH * 6));
-            const ctx = cvs.getContext("2d");
-            ctx.drawImage(img, sx, sy, srcW, srcH, 0, 0, cvs.width, cvs.height);
-            const dataUrl = cvs.toDataURL("image/jpeg", 0.9);
-            pdf.addImage(dataUrl, "JPEG", x + 0.5, y + 0.5, availW, availH, undefined, "FAST");
-          } else {
-            const ratio = Math.min(availW / img.width, availH / img.height);
-            const drawW = img.width * ratio;
-            const drawH = img.height * ratio;
-            pdf.addImage(
-              img, "JPEG",
-              x + 0.5 + (availW - drawW) / 2,
-              y + 0.5 + (availH - drawH) / 2,
-              drawW, drawH, undefined, "FAST"
-            );
-          }
-        } catch (err) {
-          console.warn("تعذر إضافة صورة الخلية", i, err);
-        }
-      }
-
-      if (cell.label) {
-        pdf.setFontSize(8);
-        pdf.setTextColor(50);
-        pdf.text(cell.label, x + w / 2, y + h - 1.5, { align: "center" });
+      const doc = printDocs[i];
+      if (!doc) continue;
+      try {
+        const img = await loadImageCors(doc.url);
+        const availW = cellW - 2, availH = cellH - 2;
+        const ratio = Math.min(availW / img.width, availH / img.height);
+        const w = img.width * ratio, h = img.height * ratio;
+        pdf.addImage(img, "JPEG", x + (cellW - w) / 2, y + (cellH - h) / 2, w, h, undefined, "FAST");
+      } catch (err) {
+        console.warn("تعذر إضافة صورة للصفحة", i, err);
       }
     }
 
     const safeName = (currentEmpName || "employee").replace(/[^\w\u0600-\u06FF-]+/g, "_");
-    pdf.save(`${safeName}_Template_A4.pdf`);
+    pdf.save(`${safeName}_صور_${cols}x${rows}_A4.pdf`);
   };
 
-  /* ===== المصادقة والإضبارة ===== */
+  /* ===== مصادقة ===== */
   document.getElementById("btnSignUp").onclick = async () => {
     const fullName = document.getElementById("regName").value.trim();
     const phone = document.getElementById("regPhone").value.trim();
@@ -947,87 +951,19 @@
     setStatus(authStatus, "");
     authView.classList.add("hidden");
     dossierView.classList.remove("hidden");
+
+    await loadFolders();
+    updateActiveFolderHint();
     await loadDocuments();
   }
-
-  async function loadDocuments() {
-    const grid = document.getElementById("docsGrid");
-    grid.innerHTML = "";
-    currentDocs = [];
-    const q = query(collection(db, USERS_COLLECTION, currentUid, "files"), orderBy("createdAt", "desc"));
-    const snaps = await getDocs(q);
-
-    if (snaps.empty) {
-      grid.innerHTML = `<p class="muted">لا توجد صور في هذه الإضبارة حالياً. استخدم زر اختيار الملفات أعلاه لإضافة صور.</p>`;
-      return;
-    }
-
-    snaps.forEach(d => {
-      const item = d.data();
-      currentDocs.push({ id: d.id, ...item });
-      const card = document.createElement("div");
-      card.className = "doc-card";
-      card.innerHTML = `
-        <img src="${item.url}" alt="وثيقة إضبارة">
-        <div class="doc-actions">
-          <button type="button" class="ok btn-pdf-one">PDF (A4)</button>
-          <button type="button" class="danger btn-del-one">حذف</button>
-        </div>
-      `;
-      card.querySelector("img").onclick = () => {
-        activeDoc = { id: d.id, item };
-        modalImg.src = item.url;
-        imgModal.classList.remove("hidden");
-      };
-      card.querySelector(".btn-pdf-one").onclick = async () => {
-        const safeName = (currentEmpName || "employee").replace(/[^\w\u0600-\u06FF-]+/g, "_");
-        try { await downloadImageAsA4Pdf(item.url, `${safeName}_A4.pdf`); }
-        catch (err) { alert("تعذر حفظ PDF: " + err.message); }
-      };
-      card.querySelector(".btn-del-one").onclick = () => deleteSingleDoc(d.id, item);
-      grid.appendChild(card);
-    });
-  }
-
-  document.getElementById("photoInput").onchange = async (e) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length || !currentUid) return;
-    const status = document.getElementById("uploadStatus");
-
-    for (let i = 0; i < files.length; i++) {
-      setStatus(status, `جاري ضغط ورفع الصورة ${i + 1} من ${files.length}...`);
-      try {
-        const { blobPromise } = await compressToDataUrl(files[i], 1600, 0.84);
-        const blob = await blobPromise;
-        const fd = new FormData();
-        fd.append("file", blob, `doc_${i + 1}.jpg`);
-        fd.append("uid", currentUid);
-
-        const res = await fetch(UPLOAD_URL, { method: "POST", body: fd });
-        const rawText = await res.text();
-        let out;
-        try { out = JSON.parse(rawText); }
-        catch { setStatus(status, `رد غير متوقع من السيرفر: ${rawText.slice(0, 180)}`, "err"); return; }
-
-        if (!out.ok) { setStatus(status, `فشل رفع الصورة ${i + 1}: ${out.error || "خطأ"}`, "err"); return; }
-
-        await addDoc(collection(db, USERS_COLLECTION, currentUid, "files"), {
-          url: out.url, filename: out.filename, createdAt: serverTimestamp()
-        });
-      } catch (err) {
-        setStatus(status, `حدث خطأ أثناء رفع الصورة ${i + 1}: ${err.message}`, "err");
-        return;
-      }
-    }
-
-    setStatus(status, "تم رفع جميع الصور وحفظها بنجاح.", "ok");
-    e.target.value = "";
-    await loadDocuments();
-  };
 
   document.getElementById("btnLogout").onclick = async () => {
     await signOut(auth);
     currentUid = null;
+    activeFolderId = null;
+    currentFolders = [];
+    currentDocs = [];
+    selectedDocIds.clear();
     dossierView.classList.add("hidden");
     authView.classList.remove("hidden");
     document.getElementById("loginPassword").value = "";
