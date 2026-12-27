@@ -177,7 +177,6 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     transition: box-shadow 0.15s;
   }
   .a4-sheet.no-borders .tpl-cell { border-color: transparent; }
@@ -186,15 +185,26 @@
     outline-offset: -2px;
     z-index: 5;
   }
-  .tpl-cell img {
+
+  /* حاوية الصورة: تأخذ كل المساحة المتبقية فوق حقل التسمية */
+  .tpl-img-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;          /* ضروري داخل flex حتى لا تتجاوز الصورة الحد */
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .tpl-img-wrap img {
     width: 100%;
     height: 100%;
     display: block;
-    position: absolute;
-    inset: 0;
   }
-  .tpl-cell img.fill { object-fit: cover; }
-  .tpl-cell img.contain { object-fit: contain; }
+  .tpl-img-wrap img.fill { object-fit: cover; }
+  .tpl-img-wrap img.contain { object-fit: contain; }
+
   .tpl-empty {
     flex: 1;
     display: flex;
@@ -204,6 +214,7 @@
     color: #94a3b8;
     padding: 4px;
     text-align: center;
+    min-height: 0;
   }
   .tpl-label-input {
     position: relative;
@@ -214,8 +225,8 @@
     border-radius: 0;
     padding: 3px 6px;
     font-size: 11px;
-    background: rgba(255,255,255,0.92);
-    margin-top: auto;
+    background: rgba(255,255,255,0.96);
+    flex: 0 0 auto;
   }
   .tpl-actions {
     position: absolute;
@@ -223,7 +234,7 @@
     left: 4px;
     display: flex;
     gap: 4px;
-    z-index: 3;
+    z-index: 6;
   }
   .tpl-actions button { padding: 3px 6px; font-size: 10px; border-radius: 5px; }
 
@@ -246,11 +257,11 @@
   /* شريط أدوات الخلية */
   .cell-toolbar {
     position: absolute;
-    bottom: 30px;
+    bottom: 26px;      /* فوق حقل التسمية */
     right: 4px;
     display: flex;
     gap: 4px;
-    z-index: 4;
+    z-index: 6;
     background: rgba(255,255,255,0.94);
     padding: 3px;
     border-radius: 6px;
@@ -568,7 +579,6 @@
 
   function measureSheet() {
     const rect = a4Sheet.getBoundingClientRect();
-    // نستخدم الأبعاد الداخلية (بدون padding) لأن الخلايا موضوعة بـ position:absolute داخل الحشوة
     const style = getComputedStyle(a4Sheet);
     const padL = parseFloat(style.paddingLeft) || 0;
     const padR = parseFloat(style.paddingRight) || 0;
@@ -604,7 +614,6 @@
   function renderTemplateSheet() {
     const { cols, rows, gap, borders } = getGridConfig();
 
-    // يجب قياس الورقة بعد أن تكون ظاهرة
     if (a4Sheet.offsetParent === null) return;
     measureSheet();
 
@@ -626,16 +635,22 @@
           <button type="button" class="secondary sm btn-pick" title="من الإضبارة">إضبارة</button>
           ${cell.src ? `<button type="button" class="danger sm btn-clr" title="مسح">×</button>` : ""}
         </div>
+
         ${cell.src
-          ? `<img src="${cell.src}" class="${cell.fit === "cover" ? "fill" : "contain"}" alt="خانة ${idx + 1}">`
+          ? `<div class="tpl-img-wrap">
+               <img src="${cell.src}" class="${cell.fit === "cover" ? "fill" : "contain"}" alt="خانة ${idx + 1}">
+             </div>`
           : `<div class="tpl-empty">خانة ${idx + 1}</div>`}
+
         <input class="tpl-label-input" type="text" placeholder="تسمية اختيارية (وجه / ظهر)" value="${(cell.label || "").replace(/"/g, "&quot;")}">
+
         <div class="cell-toolbar">
           <select class="sel-fit" title="طريقة ملء الخلية">
             <option value="cover" ${cell.fit === "cover" ? "selected" : ""}>ملء</option>
             <option value="contain" ${cell.fit === "contain" ? "selected" : ""}>احتواء</option>
           </select>
         </div>
+
         ${selectedCellIdx === idx ? `
           <div class="tpl-resizer e" data-dir="e"></div>
           <div class="tpl-resizer w" data-dir="w"></div>
@@ -679,7 +694,6 @@
       };
       fitSel.onclick = (e) => e.stopPropagation();
 
-      // مقابض تغيير الحجم
       el.querySelectorAll(".tpl-resizer").forEach(handle => {
         handle.addEventListener("pointerdown", (ev) => {
           ev.preventDefault();
@@ -754,7 +768,6 @@
   document.getElementById("btnOpenTemplate").onclick = () => {
     selectedCellIdx = null;
     templateModal.classList.remove("hidden");
-    // انتظر إطاراً واحداً حتى تظهر النافذة وتُقاس أبعاد الورقة بشكل صحيح
     requestAnimationFrame(() => {
       requestAnimationFrame(() => renderTemplateSheet());
     });
@@ -764,7 +777,6 @@
 
   ["tplCols", "tplRows", "tplGap", "tplBorders"].forEach(id => {
     document.getElementById(id).onchange = () => {
-      // عند تغيير الأعمدة/الصفوف، أعد التوزيع التلقائي (ألغِ التخصيصات اليدوية)
       if (id === "tplCols" || id === "tplRows") {
         tplCells.forEach(c => { c._custom = false; });
         selectedCellIdx = null;
@@ -789,7 +801,6 @@
     renderTemplateSheet();
   };
 
-  // عند تغيير حجم النافذة، أعد الرسم للحفاظ على التناسب
   window.addEventListener("resize", () => {
     if (!templateModal.classList.contains("hidden")) renderTemplateSheet();
   });
@@ -800,7 +811,6 @@
     const pageW = 210, pageH = 297;
     const borders = document.getElementById("tplBorders").checked;
 
-    // نسبة التحويل من بكسل الورقة الداخلية إلى مليمتر الصفحة
     const scaleX = pageW / sheetRect.w;
     const scaleY = pageH / sheetRect.h;
 
@@ -826,7 +836,6 @@
           const availH = h - labelH - 1;
 
           if (cell.fit === "cover") {
-            // ملء: قص الزوائد عبر canvas
             const ratio = Math.max(availW / img.width, availH / img.height);
             const srcW = availW / ratio;
             const srcH = availH / ratio;
@@ -840,7 +849,6 @@
             const dataUrl = cvs.toDataURL("image/jpeg", 0.9);
             pdf.addImage(dataUrl, "JPEG", x + 0.5, y + 0.5, availW, availH, undefined, "FAST");
           } else {
-            // احتواء: الصورة كاملة
             const ratio = Math.min(availW / img.width, availH / img.height);
             const drawW = img.width * ratio;
             const drawH = img.height * ratio;
