@@ -164,6 +164,11 @@
         <input id="loginPassword" type="password" placeholder="كلمة المرور">
         <button id="btnSignIn" type="button">دخول</button>
       </div>
+      <div style="margin-top:8px;">
+        <button id="btnResetPass" type="button" class="secondary" style="font-size:12px; padding:6px 10px;">
+          نسيت كلمة المرور؟ (إرسال رابط استرداد)
+        </button>
+      </div>
     </div>
 
     <div id="registerBox" class="hidden">
@@ -172,7 +177,7 @@
         <input id="regPhone" type="tel" placeholder="رقم الهاتف (اختياري)">
       </div>
       <div class="row" style="margin-top:10px;">
-        <input id="regEmail" type="email" placeholder="البريد الإلكتروني">
+        <input id="regEmail" type="email" placeholder="البريد الإلكتروني (استخدم بريداً حقيقياً للاسترداد)">
         <input id="regPassword" type="password" placeholder="كلمة المرور (6 أحرف فأكثر)">
         <button id="btnSignUp" class="ok" type="button">إنشاء الإضبارة</button>
       </div>
@@ -226,7 +231,8 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import {
-    getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged
+    getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+    signOut, onAuthStateChanged, sendPasswordResetEmail
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import {
     getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, deleteDoc, query, orderBy, serverTimestamp
@@ -391,6 +397,22 @@
       await openDossier(cred.user.uid);
     } catch (err) {
       setStatus(authStatus, "البريد الإلكتروني أو كلمة المرور غير صحيحة.", "err");
+    }
+  };
+
+  document.getElementById("btnResetPass").onclick = async () => {
+    const email = document.getElementById("loginEmail").value.trim();
+    if (!email) {
+      setStatus(authStatus, "اكتب البريد الإلكتروني في الحقل أعلاه أولاً ثم اضغط نسيت كلمة المرور.", "err");
+      return;
+    }
+
+    setStatus(authStatus, "جاري إرسال رابط الاسترداد...");
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setStatus(authStatus, "تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك (تحقق من Spam أيضاً).", "ok");
+    } catch (err) {
+      setStatus(authStatus, "تعذر إرسال الرابط. تأكد من صحة البريد الإلكتروني.", "err");
     }
   };
 
