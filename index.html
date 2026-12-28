@@ -311,9 +311,9 @@
   <h4>تعهدنا لك</h4>
   <p>لا نفتح صورك، ولا نبيعها، ولا نشاركها مع أي جهة، إلا بطلبك أو إذا ألزمنا القانون.</p>
   <h4>كيف نحميها؟</h4>
-  <p>الاتصال مشفّر (HTTPS)، والرفع والحذف لا يتمّان إلا بعد التحقق من هويتك.</p>
+  <p>الاتصال مشفّر (HTTPS)، وصورك محفوظة في تخزين خاص لدى Cloudflare، ولا تُعرض أو تُرفع أو تُحذف إلا بعد التحقق من هويتك.</p>
   <h4>ما يجب أن تعرفه</h4>
-  <p>الصور محفوظة على خادم يديره صاحب المشروع، ولذلك يملك من الناحية التقنية إمكانية الوصول إليها. ولكل صورة رابط طويل يصعب تخمينه، لكن من يحصل عليه يستطيع فتحها، فلا تنسخه لأحد.</p>
+  <p>صاحب المشروع يدير مكان التخزين، ولذلك يملك من الناحية التقنية إمكانية الوصول إليه. حافظ على كلمة مرورك، ولا تعطها لأحد.</p>
   <h4>تحكّمك ببياناتك</h4>
   <p>تستطيع حذف أي صورة أو مجلد متى شئت. ولطلب حذف حسابك بالكامل راسلنا على <a href="https://wa.me/9647844799938" target="_blank" rel="noopener">واتساب</a>.</p>
 </dialog>
@@ -388,8 +388,9 @@
     messagingSenderId: "125006670460",
     appId: "1:125006670460:web:d526f563e5c8347e9377f9"
   };
-  const UPLOAD_URL = "https://zweenlive.duckdns.org/upload.php";
-  const DELETE_URL = "https://zweenlive.duckdns.org/delete.php";
+  const API = "https://arshf-files.ahkr23757.workers.dev";
+  const UPLOAD_URL = API + "/upload";
+  const DELETE_URL = API + "/delete";
   const USERS = "customers";
   const PLANS = {
     free: { name: "المجانية", limit: 30 },
@@ -436,6 +437,42 @@
       + (used >= plan.limit ? " · امتلأت، الرفع متوقف" : "");
     $("quotaBar").max = plan.limit;
     $("quotaBar").value = Math.min(used, plan.limit);
+  }
+
+  /* ===== الصور الخاصة: تُجلب برمز الدخول ثم تُعرض محلياً ===== */
+  const imageCache = new Map(); // اسم الملف -> رابط محلي مؤقت
+
+  function imageSrc(item) {
+    if (!item.filename) return Promise.resolve(item.url);
+    let cached = imageCache.get(item.filename);
+    if (!cached) {
+      cached = (async () => {
+        const res = await fetch(`${API}/img/${encodeURIComponent(item.filename)}`, { headers: await authHeader() });
+        if (!res.ok) throw new Error("تعذر تحميل الصورة (" + res.status + ")");
+        return URL.createObjectURL(await res.blob());
+      })();
+      cached.catch(() => imageCache.delete(item.filename)); // نسمح بإعادة المحاولة
+      imageCache.set(item.filename, cached);
+    }
+    return cached;
+  }
+
+  function setImage(img, item) {
+    imageSrc(item).then(src => img.src = src).catch(() => img.alt = "تعذر تحميل الصورة");
+  }
+
+  // لا نجلب صورة الشبكة إلا عندما تقترب من الشاشة
+  const lazyImages = new IntersectionObserver(entries => entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    lazyImages.unobserve(entry.target);
+    setImage(entry.target, entry.target.item);
+  }), { rootMargin: "300px" });
+
+  function clearImages() {
+    imageCache.forEach(promise => promise.then(URL.revokeObjectURL).catch(() => {}));
+    imageCache.clear();
+    $("viewImg").removeAttribute("src");
+    $("pages").replaceChildren();
   }
 
   /* ===== أدوات الواجهة ===== */
@@ -586,6 +623,7 @@
     docsRequest++;
     Object.assign(state, { uid: null, name: "", folders: [], folderId: null, docs: [], sub: null });
     state.selected.clear();
+    clearImages();
     document.querySelectorAll("dialog[open]").forEach(d => d.close());
     $("grid").replaceChildren();
     $("folders").replaceChildren();
@@ -727,8 +765,8 @@
       view.type = "button";
       view.className = "view";
       const img = document.createElement("img");
-      img.src = item.url;
-      img.loading = "lazy";
+      img.item = item;
+      lazyImages.observe(img);
       img.alt = `وثيقة ${index + 1}`;
       view.appendChild(img);
       view.onclick = () => openViewer(index);
@@ -991,7 +1029,10 @@
   }
   function showCurrent() {
     const item = state.docs[state.viewIndex];
-    $("viewImg").src = item.url;
+    $("viewImg").removeAttribute("src");
+    imageSrc(item).then(src => {
+      if (state.docs[state.viewIndex] === item) $("viewImg").src = src;
+    }).catch(err => toast(err.message, true));
     $("viewCount").textContent = `${state.viewIndex + 1} من ${state.docs.length}`;
     $("btnPrev").disabled = state.viewIndex === 0;
     $("btnNext").disabled = state.viewIndex === state.docs.length - 1;
@@ -1033,14 +1074,23 @@
   };
 
   /* ===== الطباعة و PDF ===== */
-  function loadImageCors(url) {
+  async function loadImage(item) {
+    const src = await imageSrc(item);
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("تعذر تحميل الصورة (تحقق من CORS)"));
-      img.src = url;
+      img.onerror = () => reject(new Error("تعذر تحميل الصورة"));
+      img.src = src;
     });
+  }
+
+  function toCanvas(img) {
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    canvas.getContext("2d").drawImage(img, 0, 0);
+    return canvas;
   }
 
   async function makePdf(items, cols, rows, borders, fileName) {
@@ -1056,10 +1106,10 @@
       const slot = i % perPage;
       const x = margin + (slot % cols) * (cellW + gap);
       const y = margin + Math.floor(slot / cols) * (cellH + gap);
-      const img = await loadImageCors(items[i].url); // أي فشل يوقف الحفظ بدل ملف ناقص
+      const img = await loadImage(items[i]); // أي فشل يوقف الحفظ بدل ملف ناقص
       const ratio = Math.min((cellW - 2) / img.width, (cellH - 2) / img.height);
       const w = img.width * ratio, h = img.height * ratio;
-      pdf.addImage(img, "JPEG", x + (cellW - w) / 2, y + (cellH - h) / 2, w, h, undefined, "FAST");
+      pdf.addImage(toCanvas(img), "JPEG", x + (cellW - w) / 2, y + (cellH - h) / 2, w, h, undefined, "FAST");
       if (borders) { pdf.setDrawColor(180); pdf.rect(x, y, cellW, cellH); }
     }
     if (fileName) pdf.save(fileName);
@@ -1103,8 +1153,8 @@
         const cell = document.createElement("div");
         cell.className = "cell";
         const img = document.createElement("img");
-        img.src = item.url;
         img.alt = "";
+        setImage(img, item);
         cell.appendChild(img);
         page.appendChild(cell);
       });
@@ -1160,11 +1210,7 @@
       const pdf = await makePdf([item], 1, 1, false);
       return new File([pdf.output("blob")], `${safeName()}.pdf`, { type: "application/pdf" });
     }
-    const img = await loadImageCors(item.url);
-    const canvas = document.createElement("canvas");
-    canvas.width = img.width;
-    canvas.height = img.height;
-    canvas.getContext("2d").drawImage(img, 0, 0);
+    const canvas = toCanvas(await loadImage(item));
     const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.92));
     if (!blob) throw new Error("تعذر تجهيز الصورة");
     return new File([blob], `${safeName()}.jpg`, { type: "image/jpeg" });
