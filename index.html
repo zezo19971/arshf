@@ -274,7 +274,6 @@
     <button type="button" id="btnRenameDoc" class="light">✏️ تسمية</button>
     <button type="button" id="btnShare">📤 مشاركة</button>
     <button type="button" id="btnOnePdf" class="ok">حفظ PDF</button>
-    <button type="button" id="btnOnePrint" class="ok">🖨️ طباعة</button>
     <button type="button" id="btnOneDelete" class="danger">حذف</button>
   </div>
 </dialog>
@@ -347,7 +346,6 @@
   </div>
   <div id="pages"></div>
   <div class="bar" style="justify-content:flex-end;margin-top:12px">
-    <button type="button" id="btnPrintNow" class="light">🖨️ طباعة</button>
     <button type="button" id="btnExport" class="ok">حفظ PDF</button>
   </div>
 </dialog>
@@ -429,7 +427,7 @@
     personal: { name: "الشخصية", limit: 500 },
     office: { name: "المكتب", limit: 5000 }
   };
-  const PLAN_TTL = 60_000; // لا نعيد قراءة الاشتراك قبل دقيقة
+  const PLAN_TTL = 60_000;
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
@@ -782,7 +780,6 @@
     if (!name) return;
     try {
       const ref = await addDoc(foldersCol(), { name, createdAt: serverTimestamp() });
-      // تحديث محلي فقط — صفر قراءات
       state.folders.push({ id: ref.id, name, count: 0 });
       state.folderId = ref.id;
       state.docs = [];
@@ -802,7 +799,7 @@
     if (!name || name === f.name) return;
     try {
       await updateDoc(folderRef(f.id), { name });
-      f.name = name; // تحديث محلي — صفر قراءات
+      f.name = name;
       renderFolders();
       toast("تم تغيير الاسم");
     } catch (err) { toast("تعذر تغيير الاسم: " + err.message, true); }
@@ -817,7 +814,6 @@
       const snaps = await getDocs(filesCol(f.id));
       for (const d of snaps.docs) await removeFile(f.id, d.id, d.data().filename);
       await deleteDoc(folderRef(f.id));
-      // تحديث محلي — صفر قراءات
       const idx = state.folders.findIndex(x => x.id === f.id);
       if (idx !== -1) state.folders.splice(idx, 1);
       if (state.folderId === f.id) {
@@ -970,7 +966,7 @@
     if (state.busy || !state.folderId) { toast("انتظر حتى تنتهي العملية الحالية.", true); return 0; }
     const folderId = state.folderId;
     state.busy = true;
-    await loadPlan(); // مع TTL: لا قراءة جديدة غالباً
+    await loadPlan();
     const remaining = currentPlan().limit - usedImages();
     if (remaining <= 0) {
       state.busy = false;
@@ -985,7 +981,7 @@
     $("progress").max = files.length;
     let done = 0;
     const failed = [];
-    const added = []; // المستندات الجديدة للإضافة محلياً
+    const added = [];
 
     for (let i = 0; i < files.length; i++) {
       $("progress").value = i;
@@ -1008,7 +1004,6 @@
           await deleteFromServer(out.filename).catch(() => {});
           throw err;
         }
-        // نضيف محلياً بدل إعادة قراءة المجلد
         added.push({
           id: ref.id, url: out.url, filename: out.filename, name: docName,
           createdAt: { toDate: () => new Date() }
@@ -1025,7 +1020,6 @@
     if (failed.length) toast("لم تُرفع — " + failed.join(" | "), true);
 
     if (added.length && state.folderId === folderId) {
-      // الأحدث أولاً (نفس ترتيب orderBy createdAt desc)
       state.docs = [...added.reverse(), ...state.docs];
       const f = activeFolder();
       if (f) f.count += added.length;
@@ -1205,7 +1199,7 @@
     if (name === current) return;
     try {
       await updateDoc(doc(filesCol(state.folderId), item.id), { name });
-      item.name = name; // محلياً — صفر قراءات
+      item.name = name;
       renderDocs();
       showCurrent();
       toast(name ? "تم حفظ الاسم" : "تمت إزالة الاسم");
@@ -1228,7 +1222,6 @@
       await removeFile(folderId, item.id, item.filename);
       $("viewer").close();
       toast("تم حذف الصورة");
-      // تحديث محلي — صفر قراءات
       state.docs = state.docs.filter(d => d.id !== item.id);
       state.selected.delete(item.id);
       const f = activeFolder();
@@ -1243,7 +1236,7 @@
     }
   };
 
-  /* ===== الطباعة و PDF ===== */
+  /* ===== PDF ===== */
   async function loadImage(item) {
     const src = await imageSrc(item);
     return new Promise((resolve, reject) => {
@@ -1298,53 +1291,11 @@
     return pdf;
   }
 
-  async function printItems(items, cols, rows, borders, gap) {
-    if (!items.length) { toast("لا صور للطباعة.", true); return; }
-    const perPage = cols * rows;
-    const htmlPages = [];
-    const loaded = [];
-    for (const item of items) loaded.push(await loadImage(item).catch(() => null));
-
-    for (let start = 0; start < items.length; start += perPage) {
-      const cells = [];
-      for (let s = start; s < start + perPage; s++) {
-        const img = loaded[s];
-        if (!img) continue;
-        cells.push(`<div class="cell${borders ? " b" : ""}"><img src="${img.src}" alt=""></div>`);
-      }
-      htmlPages.push(`<div class="page" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr));gap:${gap}mm;">${cells.join("")}</div>`);
-    }
-
-    const win = window.open("", "_blank");
-    if (!win) { toast("اسمح بالنوافذ المنبثقة للطباعة.", true); return; }
-    win.document.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><title>طباعة</title>
-      <style>
-        @page{size:A4 portrait;margin:0}
-        body{margin:0;font-family:Cairo,sans-serif}
-        .page{width:210mm;height:297mm;padding:8mm;box-sizing:border-box;display:grid;break-after:page;page-break-after:always}
-        .page:last-child{break-after:auto;page-break-after:auto}
-        .cell{display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid transparent}
-        .cell.b{border-color:#b4bfcc}
-        .cell img{max-width:100%;max-height:100%;object-fit:contain}
-      </style></head><body>${htmlPages.join("")}</body></html>`);
-    win.document.close();
-    win.focus();
-    const imgs = [...win.document.images];
-    await Promise.all(imgs.map(im => im.complete ? Promise.resolve() : new Promise(r => { im.onload = im.onerror = r; })));
-    setTimeout(() => { win.print(); }, 300);
-  }
-
   const safeName = () => (state.name || "employee").replace(/[^\w\u0600-\u06FF-]+/g, "_");
 
   $("btnOnePdf").onclick = () => withButton($("btnOnePdf"), async () => {
     try { await makePdf([state.docs[state.viewIndex]], 1, 1, false, `${safeName()}_A4.pdf`, 0); }
     catch (err) { toast("تعذر حفظ PDF: " + err.message, true); }
-  });
-
-  $("btnOnePrint").onclick = () => withButton($("btnOnePrint"), async () => {
-    const item = state.docs[state.viewIndex];
-    if (!item) return;
-    await printItems([item], 1, 1, false, 0);
   });
 
   const selectedDocs = () => state.docs.filter(d => state.selected.has(d.id));
@@ -1418,12 +1369,6 @@
       await makePdf(items, cols, rows, $("borders").checked, `${safeName()}_صور_A4.pdf`, gap);
       toast("تم حفظ ملف PDF");
     } catch (err) { toast("تعذر حفظ PDF: " + err.message, true); }
-  });
-
-  $("btnPrintNow").onclick = () => withButton($("btnPrintNow"), async () => {
-    const items = selectedDocs();
-    const { cols, rows, gap } = layoutFor();
-    await printItems(items, cols, rows, $("borders").checked, gap);
   });
 
   /* ===== الاشتراكات والخصوصية ===== */
