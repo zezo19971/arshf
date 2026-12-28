@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة التحكم - الإضبارة الإلكترونية</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Cairo",Tahoma,sans-serif;background:#f2f5f9;color:#14212e;line-height:1.6}
+  .hidden{display:none!important}
+  .wrap{max-width:900px;margin:20px auto;padding:0 14px}
+  .card{background:#fff;border:1px solid #dde5ee;border-radius:16px;padding:20px;box-shadow:0 8px 28px rgba(15,35,60,.08)}
+  #loginView{max-width:400px;margin:8vh auto}
+  h1,h2{margin:0 0 12px}
+  input,button{font:inherit;border-radius:10px;min-height:46px;padding:8px 14px}
+  input{width:100%;border:1px solid #dde5ee;margin-bottom:10px}
+  button{border:0;background:#0f5c8d;color:#fff;font-weight:700;cursor:pointer}
+  button.light{background:#e9eef5;color:#14212e}
+  button:disabled{opacity:.55}
+  .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .bar h2{flex:1;margin:0}
+  .status{color:#b91c1c;font-weight:700;font-size:14px;margin-top:10px;word-break:break-all}
+  ul{list-style:none;margin:12px 0 0;padding:0}
+  li{display:flex;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid #e8eef4}
+  .num{width:34px;height:34px;border-radius:50%;background:#e7f2fa;color:#0f5c8d;display:grid;place-items:center;font-weight:800;flex:none}
+  .info{flex:1;min-width:0;overflow-wrap:anywhere}
+  .info small{display:block;color:#5d6d7e}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <form id="loginView" class="card">
+    <h1>🔐 لوحة التحكم</h1>
+    <input id="email" type="email" placeholder="بريد المدير" autocomplete="username" required>
+    <input id="password" type="password" placeholder="كلمة المرور" autocomplete="current-password" required>
+    <button style="width:100%">دخول</button>
+    <div id="status" class="status" role="status"></div>
+  </form>
+
+  <section id="panel" class="card hidden">
+    <div class="bar">
+      <h2>المستخدمون (<span id="total">0</span>)</h2>
+      <button type="button" id="refresh" class="light">تحديث</button>
+      <button type="button" id="logout" class="light">خروج</button>
+    </div>
+    <input id="search" type="search" placeholder="🔍 ابحث بالاسم أو الهاتف أو البريد" style="margin-top:14px">
+    <div id="listStatus" class="status"></div>
+    <ul id="list"></ul>
+  </section>
+
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getFirestore, doc, getDoc, collection, getDocs }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const app = initializeApp({
+    apiKey: "AIzaSyC8tfiNJ2XxwffSaOGTHoMLs33kLxzWSv4",
+    authDomain: "kalamhoumnour.firebaseapp.com",
+    projectId: "kalamhoumnour",
+    storageBucket: "kalamhoumnour.firebasestorage.app",
+    messagingSenderId: "125006670460",
+    appId: "1:125006670460:web:d526f563e5c8347e9377f9"
+  });
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const $ = id => document.getElementById(id);
+  let users = [];
+
+  function showPanel(show) {
+    $("panel").classList.toggle("hidden", !show);
+    $("loginView").classList.toggle("hidden", show);
+    if (!show) { users = []; $("list").replaceChildren(); $("search").value = ""; }
+  }
+
+  onAuthStateChanged(auth, async user => {
+    if (!user) return showPanel(false);
+    try {
+      // المدير هو من له مستند باسم الـ UID داخل مجموعة admins
+      const admin = await getDoc(doc(db, "admins", user.uid));
+      if (!admin.exists()) {
+        $("status").textContent = "هذا الحساب ليس مديراً. معرّف الحساب (UID): " + user.uid;
+        return signOut(auth);
+      }
+      $("status").textContent = "";
+      showPanel(true);
+      await loadUsers();
+    } catch (err) {
+      $("status").textContent = "تعذر التحقق من الصلاحية، راجع قواعد Firestore. " + err.message;
+      signOut(auth);
+    }
+  });
+
+  async function loadUsers() {
+    $("refresh").disabled = true;
+    $("listStatus").textContent = "جاري التحميل...";
+    try {
+      const snaps = await getDocs(collection(db, "customers"));
+      users = snaps.docs.map(d => d.data())
+        .sort((a, b) => (a.fullName || "").localeCompare(b.fullName || "", "ar"));
+      $("listStatus").textContent = "";
+      $("total").textContent = users.length;
+      render();
+    } catch (err) {
+      $("listStatus").textContent = "تعذر جلب المستخدمين: " + err.message;
+    } finally {
+      $("refresh").disabled = false;
+    }
+  }
+
+  function render() {
+    const term = $("search").value.trim().toLowerCase();
+    const shown = users.filter(u =>
+      [u.fullName, u.phone, u.email].some(v => String(v || "").toLowerCase().includes(term)));
+    $("list").replaceChildren(...shown.map((u, i) => {
+      const li = document.createElement("li");
+      const num = document.createElement("span");
+      const info = document.createElement("div");
+      const name = document.createElement("strong");
+      const details = document.createElement("small");
+      num.className = "num";
+      num.textContent = i + 1;
+      info.className = "info";
+      name.textContent = u.fullName || "بدون اسم";
+      const date = u.createdAt?.toDate?.();
+      details.textContent = [u.phone, u.email, date && "سجّل في " + date.toLocaleDateString("ar-IQ")]
+        .filter(Boolean).join(" · ");
+      info.append(name, details);
+      li.append(num, info);
+      return li;
+    }));
+    if (users.length && !shown.length) $("list").textContent = "لا توجد نتائج.";
+  }
+
+  $("loginView").onsubmit = async e => {
+    e.preventDefault();
+    $("status").textContent = "";
+    try {
+      await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+      $("password").value = "";
+    } catch {
+      $("status").textContent = "البريد أو كلمة المرور غير صحيحة.";
+    }
+  };
+  $("search").oninput = render;
+  $("refresh").onclick = loadUsers;
+  $("logout").onclick = () => signOut(auth);
+</script>
+</body>
+</html>
