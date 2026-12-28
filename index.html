@@ -31,7 +31,6 @@
   label.field input{margin-top:4px;font-weight:400}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
 
-  /* الدخول */
   #authView{min-height:100vh;display:grid;place-items:center;padding:18px;background:linear-gradient(160deg,var(--deep),var(--primary))}
   .auth{width:100%;max-width:430px;padding:26px}
   .logo{font-size:40px;text-align:center}
@@ -47,7 +46,6 @@
   .status.err{color:var(--danger)} .status.ok{color:var(--ok)}
   .help{margin-top:16px;padding:10px 12px;border-radius:10px;background:#fff8eb;border:1px solid #f3d59b;font-size:13px}
 
-  /* الرأس */
   header{background:linear-gradient(120deg,var(--deep),var(--primary));color:#fff}
   .head{max-width:1180px;margin:auto;padding:14px 16px;display:flex;align-items:center;gap:12px}
   .avatar{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:22px;font-weight:800;flex:none}
@@ -431,13 +429,18 @@
     personal: { name: "الشخصية", limit: 500 },
     office: { name: "المكتب", limit: 5000 }
   };
+  const PLAN_TTL = 60_000; // لا نعيد قراءة الاشتراك قبل دقيقة
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const db = getFirestore(app);
 
   const $ = id => document.getElementById(id);
-  const state = { uid: null, name: "", folders: [], folderId: null, docs: [], selected: new Set(), viewIndex: 0, busy: false, folderQuery: "", docQuery: "" };
+  const state = {
+    uid: null, name: "", folders: [], folderId: null, docs: [],
+    selected: new Set(), viewIndex: 0, busy: false,
+    folderQuery: "", docQuery: "", sub: null, planAt: 0
+  };
   let registering = false;
   let docsRequest = 0;
 
@@ -446,7 +449,7 @@
   const filesCol = id => collection(db, USERS, state.uid, "folders", id, "files");
   const activeFolder = () => state.folders.find(f => f.id === state.folderId);
 
-  /* ===== الباقة ===== */
+  /* ===== الباقة (مع تخزين مؤقت) ===== */
   function currentPlan() {
     const sub = state.sub;
     const until = sub?.expiresAt?.toDate?.();
@@ -454,7 +457,8 @@
   }
   const usedImages = () => state.folders.reduce((sum, f) => sum + f.count, 0);
 
-  async function loadPlan() {
+  async function loadPlan(force = false) {
+    if (!force && Date.now() - state.planAt < PLAN_TTL) return;
     try {
       const snap = await getDoc(doc(db, "subscriptions", state.uid));
       state.sub = snap.exists() ? snap.data() : null;
@@ -462,6 +466,7 @@
       state.sub = null;
       toast("تعذر التحقق من الاشتراك: " + err.message, true);
     }
+    state.planAt = Date.now();
   }
 
   function renderQuota() {
@@ -537,8 +542,7 @@
     });
   }
 
-  // نافذة تسمية الصور (اختياري)
-  function askName(count) {
+  function askName() {
     const dlg = $("askName"), field = $("nameInput");
     field.value = "";
     dlg.returnValue = "";
@@ -644,6 +648,7 @@
   async function openDossier(user) {
     if (state.uid === user.uid) return;
     state.uid = user.uid;
+    state.planAt = 0;
     $("authView").classList.add("hidden");
     $("appView").classList.remove("hidden");
     $("registerForm").reset();
@@ -657,7 +662,7 @@
       $("avatar").textContent = state.name.charAt(0);
       $("empEmail").textContent = data.email || user.email || "—";
       $("empPhone").textContent = data.phone || "الهاتف غير مضاف";
-      await loadPlan();
+      await loadPlan(true);
       await loadFolders();
       await loadDocs();
     } catch (err) {
@@ -667,7 +672,7 @@
 
   function closeDossier() {
     docsRequest++;
-    Object.assign(state, { uid: null, name: "", folders: [], folderId: null, docs: [], sub: null });
+    Object.assign(state, { uid: null, name: "", folders: [], folderId: null, docs: [], sub: null, planAt: 0 });
     state.selected.clear();
     clearImages();
     document.querySelectorAll("dialog[open]").forEach(d => d.close());
@@ -705,7 +710,6 @@
     renderFolders();
   }
 
-  // إظهار الكلمة المطابقة بتظليل
   function highlight(text, query) {
     const frag = document.createDocumentFragment();
     if (!query) { frag.append(document.createTextNode(text)); return frag; }
@@ -742,6 +746,7 @@
       count.textContent = f.count;
       b.append(icon, name, count);
       b.onclick = () => {
+        if (state.folderId === f.id) return;
         state.folderId = f.id;
         state.docQuery = "";
         $("docSearch").value = "";
@@ -777,9 +782,15 @@
     if (!name) return;
     try {
       const ref = await addDoc(foldersCol(), { name, createdAt: serverTimestamp() });
+      // تحديث محلي فقط — صفر قراءات
+      state.folders.push({ id: ref.id, name, count: 0 });
       state.folderId = ref.id;
-      await loadFolders();
-      await loadDocs();
+      state.docs = [];
+      state.selected.clear();
+      state.docQuery = "";
+      $("docSearch").value = "";
+      renderFolders();
+      renderDocs();
       toast("تمت إضافة المجلد");
     } catch (err) { toast("تعذر إضافة المجلد: " + err.message, true); }
   };
@@ -791,7 +802,8 @@
     if (!name || name === f.name) return;
     try {
       await updateDoc(folderRef(f.id), { name });
-      await loadFolders();
+      f.name = name; // تحديث محلي — صفر قراءات
+      renderFolders();
       toast("تم تغيير الاسم");
     } catch (err) { toast("تعذر تغيير الاسم: " + err.message, true); }
   };
@@ -805,13 +817,22 @@
       const snaps = await getDocs(filesCol(f.id));
       for (const d of snaps.docs) await removeFile(f.id, d.id, d.data().filename);
       await deleteDoc(folderRef(f.id));
+      // تحديث محلي — صفر قراءات
+      const idx = state.folders.findIndex(x => x.id === f.id);
+      if (idx !== -1) state.folders.splice(idx, 1);
+      if (state.folderId === f.id) {
+        state.folderId = state.folders[0]?.id || null;
+        state.docs = [];
+        state.selected.clear();
+        renderDocs();
+      }
+      renderFolders();
       toast("تم حذف المجلد");
+      if (state.folderId) await loadDocs();
     } catch (err) {
       toast("لم يكتمل حذف المجلد: " + err.message, true);
     } finally {
       state.busy = false;
-      await loadFolders();
-      await loadDocs();
     }
   };
 
@@ -943,15 +964,13 @@
     if (!res.ok) throw new Error("السيرفر رفض الحذف (" + res.status + ")");
   }
 
-  // nameBase: الاسم الأساسي المختار (قد يكون فارغاً)
   async function uploadFiles(fileList, nameBase = "") {
     const files = Array.from(fileList).filter(f => f.type.startsWith("image/"));
     if (!files.length) { toast("اختر ملفات صور فقط.", true); return 0; }
     if (state.busy || !state.folderId) { toast("انتظر حتى تنتهي العملية الحالية.", true); return 0; }
     const folderId = state.folderId;
     state.busy = true;
-    await loadPlan();
-    try { await loadFolders(); } catch {}
+    await loadPlan(); // مع TTL: لا قراءة جديدة غالباً
     const remaining = currentPlan().limit - usedImages();
     if (remaining <= 0) {
       state.busy = false;
@@ -966,6 +985,7 @@
     $("progress").max = files.length;
     let done = 0;
     const failed = [];
+    const added = []; // المستندات الجديدة للإضافة محلياً
 
     for (let i = 0; i < files.length; i++) {
       $("progress").value = i;
@@ -979,14 +999,20 @@
         try { out = JSON.parse(raw); } catch { throw new Error("رد غير متوقع من السيرفر"); }
         if (!out.ok) throw new Error(out.error || "فشل الرفع");
         const docName = nameBase ? (files.length > 1 ? `${nameBase} ${i + 1}` : nameBase) : "";
+        let ref;
         try {
-          await addDoc(filesCol(folderId), {
+          ref = await addDoc(filesCol(folderId), {
             url: out.url, filename: out.filename, name: docName, createdAt: serverTimestamp()
           });
         } catch (err) {
           await deleteFromServer(out.filename).catch(() => {});
           throw err;
         }
+        // نضيف محلياً بدل إعادة قراءة المجلد
+        added.push({
+          id: ref.id, url: out.url, filename: out.filename, name: docName,
+          createdAt: { toDate: () => new Date() }
+        });
         done++;
       } catch (err) {
         failed.push(`${files[i].name}: ${err.message}`);
@@ -997,17 +1023,23 @@
     $("progressBox").classList.add("hidden");
     if (done) toast(`تم رفع ${done} من ${files.length}`);
     if (failed.length) toast("لم تُرفع — " + failed.join(" | "), true);
-    await loadFolders();
-    await loadDocs();
+
+    if (added.length && state.folderId === folderId) {
+      // الأحدث أولاً (نفس ترتيب orderBy createdAt desc)
+      state.docs = [...added.reverse(), ...state.docs];
+      const f = activeFolder();
+      if (f) f.count += added.length;
+      renderFolders();
+      renderDocs();
+    }
     return done;
   }
 
-  // اختيار الصور ثم سؤال التسمية
   async function pickAndUpload(files) {
     const list = Array.from(files).filter(f => f.type.startsWith("image/"));
     if (!list.length) { toast("اختر ملفات صور فقط.", true); return; }
-    const name = await askName(list.length);
-    if (name === null) return; // المستخدم ألغى
+    const name = await askName();
+    if (name === null) return;
     await uploadFiles(list, name);
   }
 
@@ -1164,7 +1196,6 @@
     if (e.key === "ArrowLeft") step(1);
   });
 
-  // تسمية صورة موجودة
   $("btnRenameDoc").onclick = async () => {
     const item = state.docs[state.viewIndex];
     if (!item) return;
@@ -1174,7 +1205,7 @@
     if (name === current) return;
     try {
       await updateDoc(doc(filesCol(state.folderId), item.id), { name });
-      item.name = name;
+      item.name = name; // محلياً — صفر قراءات
       renderDocs();
       showCurrent();
       toast(name ? "تم حفظ الاسم" : "تمت إزالة الاسم");
@@ -1197,8 +1228,14 @@
       await removeFile(folderId, item.id, item.filename);
       $("viewer").close();
       toast("تم حذف الصورة");
-      await loadFolders();
-      await loadDocs();
+      // تحديث محلي — صفر قراءات
+      state.docs = state.docs.filter(d => d.id !== item.id);
+      state.selected.delete(item.id);
+      const f = activeFolder();
+      if (f) f.count = Math.max(0, f.count - 1);
+      if (state.viewIndex >= state.docs.length) state.viewIndex = Math.max(0, state.docs.length - 1);
+      renderFolders();
+      renderDocs();
     } catch (err) {
       toast("تعذر الحذف: " + err.message, true);
     } finally {
@@ -1226,8 +1263,6 @@
     return canvas;
   }
 
-  // التوزيع: margin/gap بالـ مم. كل صورة توضع في خليتها مع الحفاظ على تناسبها
-  // والصور تتكدس في وسط الورقة (فارغ متساوٍ أعلى وأسفل) بدل فراغ واحد كبير.
   function layoutGeometry(cols, rows, gap) {
     const PAGE_W = 210, PAGE_H = 297, margin = 8;
     const innerW = PAGE_W - margin * 2;
@@ -1263,10 +1298,8 @@
     return pdf;
   }
 
-  // طباعة مباشرة عبر المتصفح (نفس التوزيع)
   async function printItems(items, cols, rows, borders, gap) {
     if (!items.length) { toast("لا صور للطباعة.", true); return; }
-    const g = layoutGeometry(cols, rows, gap);
     const perPage = cols * rows;
     const htmlPages = [];
     const loaded = [];
@@ -1308,7 +1341,6 @@
     catch (err) { toast("تعذر حفظ PDF: " + err.message, true); }
   });
 
-  // طباعة الصورة المعروضة مباشرة
   $("btnOnePrint").onclick = () => withButton($("btnOnePrint"), async () => {
     const item = state.docs[state.viewIndex];
     if (!item) return;
@@ -1317,7 +1349,6 @@
 
   const selectedDocs = () => state.docs.filter(d => state.selected.has(d.id));
 
-  // توزيع تلقائي: يأخذ بالحسبان الشكل (طولي/عرضي) وعدد الصور
   function autoLayout() {
     const n = state.selected.size;
     let c = 1, r = 1;
@@ -1345,11 +1376,9 @@
     const { cols, rows, gap } = layoutFor();
     const perPage = cols * rows;
     const pages = [];
-    // المعاينة بنسبة A4: عرض 210مم وارتفاع 297مم، الفاصل والهامش بالنِسب
     for (let start = 0; start < items.length; start += perPage) {
       const page = document.createElement("div");
       page.className = "page" + ($("borders").checked ? " borders" : "");
-      // نستخدم وحدات نسبية: كل خلية تترك هامش الصفحة والفجوات
       page.style.padding = `${8 / 210 * 100}% ${8 / 297 * 100}%`;
       page.style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
       page.style.gridTemplateRows = `repeat(${rows}, minmax(0,1fr))`;
