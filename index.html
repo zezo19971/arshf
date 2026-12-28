@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0b3b5c">
-<title>الإضبارة الإلكترونية </title>
+<title>الإضبارة الإلكترونية - الشركة العامة لإدارة النقل الخاص (واسط)</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
@@ -113,6 +113,8 @@
   #cropBox i[data-h=ne]{right:-22px;top:-22px;cursor:nesw-resize}
   #cropBox i[data-h=sw]{left:-22px;bottom:-22px;cursor:nesw-resize}
   #cropBox i[data-h=se]{right:-22px;bottom:-22px;cursor:nwse-resize}
+  #quota{margin-bottom:14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#f8fbfe;font-size:13px}
+  #quota progress{display:block;margin:4px 0}
   #toasts{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20;width:min(92%,420px);display:grid;gap:8px;pointer-events:none}
   .toast{background:var(--ok);color:#fff;padding:10px 14px;border-radius:10px;font-weight:700;font-size:14px;box-shadow:var(--shadow);text-align:center}
   .toast.err{background:var(--danger)}
@@ -203,6 +205,12 @@
         </div>
         <button type="button" id="btnRename" class="light">✏️ تسمية</button>
         <button type="button" id="btnDelFolder" class="light">🗑️ حذف المجلد</button>
+      </div>
+
+      <div id="quota">
+        <strong id="quotaText">—</strong>
+        <progress id="quotaBar" max="30" value="0"></progress>
+        <div class="muted">للاشتراك أو الترقية راسل <a href="tel:07844799938" dir="ltr">07844799938</a> — شخصية: 500 صورة (2,000 د.ع شهرياً أو 20,000 سنوياً) · مكتب: 5,000 صورة (10,000 د.ع شهرياً)</div>
       </div>
 
       <div id="drop">
@@ -321,6 +329,11 @@
   const UPLOAD_URL = "https://zweenlive.duckdns.org/upload.php";
   const DELETE_URL = "https://zweenlive.duckdns.org/delete.php";
   const USERS = "customers";
+  const PLANS = {
+    free: { name: "المجانية", limit: 30 },
+    personal: { name: "الشخصية", limit: 500 },
+    office: { name: "المكتب", limit: 5000 }
+  };
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
@@ -335,6 +348,33 @@
   const folderRef = id => doc(db, USERS, state.uid, "folders", id);
   const filesCol = id => collection(db, USERS, state.uid, "folders", id, "files");
   const activeFolder = () => state.folders.find(f => f.id === state.folderId);
+
+  /* ===== الباقة ===== */
+  function currentPlan() {
+    const sub = state.sub;
+    const until = sub?.expiresAt?.toDate?.();
+    return until > new Date() && PLANS[sub.plan] ? { ...PLANS[sub.plan], until } : { ...PLANS.free };
+  }
+  const usedImages = () => state.folders.reduce((sum, f) => sum + f.count, 0);
+
+  async function loadPlan() {
+    try {
+      const snap = await getDoc(doc(db, "subscriptions", state.uid));
+      state.sub = snap.exists() ? snap.data() : null;
+    } catch (err) {
+      state.sub = null;
+      toast("تعذر التحقق من الاشتراك: " + err.message, true);
+    }
+  }
+
+  function renderQuota() {
+    const plan = currentPlan(), used = usedImages();
+    $("quotaText").textContent = `الباقة ${plan.name}: ${used} من ${plan.limit} صورة`
+      + (plan.until ? ` · تنتهي ${plan.until.toLocaleDateString("ar-IQ")}` : "")
+      + (used >= plan.limit ? " · امتلأت، الرفع متوقف" : "");
+    $("quotaBar").max = plan.limit;
+    $("quotaBar").value = Math.min(used, plan.limit);
+  }
 
   /* ===== أدوات الواجهة ===== */
   function toast(message, isError = false) {
@@ -472,6 +512,7 @@
       $("avatar").textContent = state.name.charAt(0);
       $("empEmail").textContent = data.email || user.email || "—";
       $("empPhone").textContent = data.phone || "الهاتف غير مضاف";
+      await loadPlan();
       await loadFolders();
       await loadDocs();
     } catch (err) {
@@ -481,7 +522,7 @@
 
   function closeDossier() {
     docsRequest++;
-    Object.assign(state, { uid: null, name: "", folders: [], folderId: null, docs: [] });
+    Object.assign(state, { uid: null, name: "", folders: [], folderId: null, docs: [], sub: null });
     state.selected.clear();
     document.querySelectorAll("dialog[open]").forEach(d => d.close());
     $("grid").replaceChildren();
@@ -540,6 +581,7 @@
     const f = activeFolder();
     $("folderTitle").textContent = f ? f.name : "—";
     $("folderMeta").textContent = f ? `عدد الصور: ${f.count}` : "";
+    renderQuota();
   }
 
   $("btnAddFolder").onclick = async () => {
@@ -706,6 +748,18 @@
     if (state.busy || !state.folderId) { toast("انتظر حتى تنتهي العملية الحالية.", true); return; }
     const folderId = state.folderId, uid = state.uid; // ثابتان طوال الرفع
     state.busy = true;
+    await loadPlan(); // حتى يظهر التفعيل الجديد بدون إعادة دخول
+    try { await loadFolders(); } catch {}
+    const remaining = currentPlan().limit - usedImages();
+    if (remaining <= 0) {
+      state.busy = false;
+      toast("وصلت حد باقتك. للترقية راسل 07844799938", true);
+      return 0;
+    }
+    if (files.length > remaining) {
+      toast(`باقتك تسمح بـ ${remaining} صورة إضافية فقط، وسيتم رفعها.`, true);
+      files.length = remaining;
+    }
     $("progressBox").classList.remove("hidden");
     $("progress").max = files.length;
     let done = 0;
