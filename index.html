@@ -115,6 +115,12 @@
   #cropBox i[data-h=se]{right:-22px;bottom:-22px;cursor:nwse-resize}
   #quota{margin-bottom:14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#f8fbfe;font-size:13px}
   #quota progress{display:block;margin:4px 0}
+  .plan-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+  .plan-row div{flex:1;min-width:150px}
+  .plan-row small{display:block;color:var(--muted)}
+  .btn.ok{background:var(--ok);color:#fff;text-decoration:none}
+  #privacy h4{margin:14px 0 2px;font-size:15px}
+  #privacy p{font-size:14px}
   #toasts{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20;width:min(92%,420px);display:grid;gap:8px;pointer-events:none}
   .toast{background:var(--ok);color:#fff;padding:10px 14px;border-radius:10px;font-weight:700;font-size:14px;box-shadow:var(--shadow);text-align:center}
   .toast.err{background:var(--danger)}
@@ -171,6 +177,7 @@
         <button type="button" class="eye" aria-label="إظهار كلمة المرور">👁</button>
       </label>
       <button class="ok wide">إنشاء الإضبارة</button>
+      <button type="button" id="btnPrivacy" class="light wide" style="margin-top:8px">🔒 سياسة الخصوصية</button>
     </form>
 
     <div id="authStatus" class="status" role="status"></div>
@@ -210,7 +217,7 @@
       <div id="quota">
         <strong id="quotaText">—</strong>
         <progress id="quotaBar" max="30" value="0"></progress>
-        <div class="muted">للاشتراك أو الترقية راسل <a href="tel:07844799938" dir="ltr">07844799938</a> — شخصية: 500 صورة (2,000 د.ع شهرياً أو 20,000 سنوياً) · مكتب: 5,000 صورة (10,000 د.ع شهرياً)</div>
+        <button type="button" id="btnPlans" class="ok">⭐ الاشتراكات</button>
       </div>
 
       <div id="drop">
@@ -251,9 +258,64 @@
   <div class="bar" style="justify-content:center">
     <button type="button" id="btnPrev" class="light">→ السابقة</button>
     <button type="button" id="btnNext" class="light">التالية ←</button>
+    <button type="button" id="btnShare">📤 مشاركة</button>
     <button type="button" id="btnOnePdf" class="ok">حفظ PDF</button>
     <button type="button" id="btnOneDelete" class="danger">حذف</button>
   </div>
+</dialog>
+
+<dialog id="share" class="small">
+  <div class="bar">
+    <h3 class="grow">مشاركة الوثيقة</h3>
+    <button type="button" class="light" data-close>إغلاق ✕</button>
+  </div>
+  <p class="muted" id="shareHint" style="margin:8px 0"></p>
+  <div class="bar" style="justify-content:center">
+    <button type="button" id="btnShareImg">🖼️ كصورة</button>
+    <button type="button" id="btnSharePdf">📄 ملف PDF</button>
+    <button type="button" id="btnShareNow" class="ok hidden">إرسال الآن</button>
+  </div>
+</dialog>
+
+<dialog id="plans" class="small">
+  <div class="bar">
+    <h3 class="grow">⭐ الاشتراكات</h3>
+    <button type="button" class="light" data-close>إغلاق ✕</button>
+  </div>
+  <p class="muted">الاشتراك يزيد عدد الصور التي تحفظها. تختار الباقة، ترسل لنا على واتساب، ونفعّلها بعد تأكيد الدفع.</p>
+  <div class="plan-row"><div><strong>المجانية</strong><small>30 صورة · دائماً بدون مقابل</small></div></div>
+  <div class="plan-row">
+    <div><strong>شخصية — شهرية</strong><small>500 صورة · 2,000 د.ع شهرياً</small></div>
+    <a class="btn ok" data-plan="الشخصية الشهرية (2,000 د.ع)" target="_blank" rel="noopener">اشترك الآن</a>
+  </div>
+  <div class="plan-row">
+    <div><strong>شخصية — سنوية</strong><small>500 صورة · 20,000 د.ع سنوياً</small></div>
+    <a class="btn ok" data-plan="الشخصية السنوية (20,000 د.ع)" target="_blank" rel="noopener">اشترك الآن</a>
+  </div>
+  <div class="plan-row">
+    <div><strong>مكتب أو قسم</strong><small>5,000 صورة · 10,000 د.ع شهرياً</small></div>
+    <a class="btn ok" data-plan="المكتب الشهرية (10,000 د.ع)" target="_blank" rel="noopener">اشترك الآن</a>
+  </div>
+  <p class="muted" style="margin-top:10px">عند انتهاء الاشتراك تبقى صورك محفوظة، وتستطيع عرضها وتنزيلها.</p>
+</dialog>
+
+<dialog id="privacy">
+  <div class="bar">
+    <h3 class="grow">🔒 سياسة الخصوصية وأمان بياناتك</h3>
+    <button type="button" class="light" data-close>إغلاق ✕</button>
+  </div>
+  <h4>ماذا نحفظ؟</h4>
+  <p>اسمك وبريدك ورقم هاتفك (إن أضفته) وأسماء مجلداتك والصور التي ترفعها. كلمة المرور تديرها خدمة Google Firebase ولا تظهر لنا.</p>
+  <h4>من يرى مستمسكاتك؟</h4>
+  <p>داخل التطبيق، مجلداتك تظهر لحسابك فقط. ولوحة الإدارة تعرض الاسم والبريد والهاتف وحالة الاشتراك، ولا تعرض صورك.</p>
+  <h4>تعهدنا لك</h4>
+  <p>لا نفتح صورك، ولا نبيعها، ولا نشاركها مع أي جهة، إلا بطلبك أو إذا ألزمنا القانون.</p>
+  <h4>كيف نحميها؟</h4>
+  <p>الاتصال مشفّر (HTTPS)، والرفع والحذف لا يتمّان إلا بعد التحقق من هويتك.</p>
+  <h4>ما يجب أن تعرفه</h4>
+  <p>الصور محفوظة على خادم يديره صاحب المشروع، ولذلك يملك من الناحية التقنية إمكانية الوصول إليها. ولكل صورة رابط طويل يصعب تخمينه، لكن من يحصل عليه يستطيع فتحها، فلا تنسخه لأحد.</p>
+  <h4>تحكّمك ببياناتك</h4>
+  <p>تستطيع حذف أي صورة أو مجلد متى شئت. ولطلب حذف حسابك بالكامل راسلنا على <a href="https://wa.me/9647844799938" target="_blank" rel="noopener">واتساب</a>.</p>
 </dialog>
 
 <dialog id="printer">
@@ -380,7 +442,7 @@
   function toast(message, isError = false) {
     const box = $("toasts");
     // حتى يظهر التنبيه فوق النافذة المفتوحة
-    (document.querySelector("dialog[open]") || document.body).appendChild(box);
+    ([...document.querySelectorAll("dialog[open]")].pop() || document.body).appendChild(box);
     const el = document.createElement("div");
     el.className = "toast" + (isError ? " err" : "");
     el.textContent = message;
@@ -756,7 +818,7 @@
     const remaining = currentPlan().limit - usedImages();
     if (remaining <= 0) {
       state.busy = false;
-      toast("وصلت حد باقتك. للترقية راسل 07844799938", true);
+      toast("وصلت حد باقتك. للترقية اضغط زر الاشتراكات.", true);
       return 0;
     }
     if (files.length > remaining) {
@@ -1000,7 +1062,8 @@
       pdf.addImage(img, "JPEG", x + (cellW - w) / 2, y + (cellH - h) / 2, w, h, undefined, "FAST");
       if (borders) { pdf.setDrawColor(180); pdf.rect(x, y, cellW, cellH); }
     }
-    pdf.save(fileName);
+    if (fileName) pdf.save(fileName);
+    return pdf;
   }
 
   const safeName = () => (state.name || "employee").replace(/[^\w\u0600-\u06FF-]+/g, "_");
@@ -1066,6 +1129,89 @@
       toast("تم حفظ ملف PDF");
     } catch (err) { toast("تعذر حفظ PDF: " + err.message, true); }
   });
+
+  /* ===== الاشتراكات والخصوصية ===== */
+  const WHATSAPP = "9647844799938";
+  $("btnPlans").onclick = () => {
+    const who = `الاسم: ${state.name}\nالبريد: ${auth.currentUser?.email || ""}`;
+    document.querySelectorAll("[data-plan]").forEach(link => {
+      link.href = `https://wa.me/${WHATSAPP}?text=` +
+        encodeURIComponent(`السلام عليكم، أريد الاشتراك في الباقة ${link.dataset.plan}.\n${who}`);
+    });
+    $("plans").showModal();
+  };
+  $("btnPrivacy").onclick = () => $("privacy").showModal();
+
+  /* ===== المشاركة ===== */
+  let shareFile = null;
+  let shareRequest = 0;
+
+  $("btnShare").onclick = () => {
+    shareRequest++;
+    shareFile = null;
+    $("shareHint").textContent = "اختر صيغة المشاركة";
+    $("btnShareNow").classList.add("hidden");
+    $("share").showModal();
+  };
+  $("share").addEventListener("close", () => shareRequest++);
+
+  async function buildShareFile(item, asPdf) {
+    if (asPdf) {
+      const pdf = await makePdf([item], 1, 1, false);
+      return new File([pdf.output("blob")], `${safeName()}.pdf`, { type: "application/pdf" });
+    }
+    const img = await loadImageCors(item.url);
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    canvas.getContext("2d").drawImage(img, 0, 0);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    if (!blob) throw new Error("تعذر تجهيز الصورة");
+    return new File([blob], `${safeName()}.jpg`, { type: "image/jpeg" });
+  }
+
+  async function sendShareFile() {
+    if (!navigator.canShare?.({ files: [shareFile] })) {
+      // الأجهزة التي لا تدعم المشاركة: ننزّل الملف ليرسله المستخدم بنفسه
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(shareFile);
+      link.download = shareFile.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      $("share").close();
+      toast("جهازك لا يدعم المشاركة المباشرة، تم تنزيل الملف.");
+      return;
+    }
+    try {
+      await navigator.share({ files: [shareFile] });
+      $("share").close();
+    } catch (err) {
+      if (err.name === "AbortError") return; // المستخدم ألغى
+      // بعض المتصفحات تشترط ضغطة جديدة بعد تجهيز الملف
+      $("shareHint").textContent = "الملف جاهز، اضغط إرسال الآن.";
+      $("btnShareNow").classList.remove("hidden");
+    }
+  }
+
+  async function startShare(button, asPdf) {
+    const request = ++shareRequest;
+    $("btnShareNow").classList.add("hidden");
+    $("shareHint").textContent = "جاري تجهيز الملف...";
+    await withButton(button, async () => {
+      try {
+        const file = await buildShareFile(state.docs[state.viewIndex], asPdf);
+        if (request !== shareRequest) return;
+        shareFile = file;
+        $("shareHint").textContent = "اختر التطبيق للإرسال";
+        await sendShareFile();
+      } catch (err) {
+        $("shareHint").textContent = "تعذر تجهيز الملف: " + err.message;
+      }
+    });
+  }
+  $("btnShareImg").onclick = () => startShare($("btnShareImg"), false);
+  $("btnSharePdf").onclick = () => startShare($("btnSharePdf"), true);
+  $("btnShareNow").onclick = sendShareFile;
 
   window.addEventListener("beforeunload", e => { if (state.busy) e.preventDefault(); });
 </script>
