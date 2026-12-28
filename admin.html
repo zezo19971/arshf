@@ -26,6 +26,9 @@
   .num{width:34px;height:34px;border-radius:50%;background:#e7f2fa;color:#0f5c8d;display:grid;place-items:center;font-weight:800;flex:none}
   .info{flex:1;min-width:0;overflow-wrap:anywhere}
   .info small{display:block;color:#5d6d7e}
+  .info .plan{color:#0f5c8d;font-weight:700}
+  li{flex-wrap:wrap}
+  select{font:inherit;min-height:42px;border-radius:10px;border:1px solid #dde5ee;padding:4px 8px;background:#fff}
 </style>
 </head>
 <body>
@@ -56,7 +59,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { getFirestore, doc, getDoc, collection, getDocs }
+  import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, Timestamp }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const app = initializeApp({
@@ -71,6 +74,44 @@
   const db = getFirestore(app);
   const $ = id => document.getElementById(id);
   let users = [];
+  let subs = new Map();
+  const OPTIONS = {
+    "personal-1": { label: "شخصية - شهر (2,000)", plan: "personal", months: 1 },
+    "personal-12": { label: "شخصية - سنة (20,000)", plan: "personal", months: 12 },
+    "office-1": { label: "مكتب - شهر (10,000)", plan: "office", months: 1 },
+    "free": { label: "إلغاء الاشتراك (مجانية)", plan: "free" }
+  };
+  const PLAN_NAMES = { personal: "شخصية", office: "مكتب" };
+  const activeUntil = sub => {
+    const d = sub?.expiresAt?.toDate?.();
+    return d > new Date() ? d : null;
+  };
+
+  async function setPlan(user, key) {
+    const { label, plan, months } = OPTIONS[key];
+    if (!confirm(`${label}\nللمستخدم: ${user.fullName || user.email}\nتأكيد؟`)) return;
+    const ref = doc(db, "subscriptions", user.id);
+    try {
+      if (plan === "free") {
+        await deleteDoc(ref);
+        subs.delete(user.id);
+      } else {
+        // تجديد نفس الباقة يضيف المدة على المتبقي
+        const old = subs.get(user.id);
+        const until = new Date((old?.plan === plan && activeUntil(old)) || Date.now());
+        const day = until.getDate();
+        until.setMonth(until.getMonth() + months);
+        if (until.getDate() !== day) until.setDate(0);
+        const data = { plan, expiresAt: Timestamp.fromDate(until), updatedAt: Timestamp.now() };
+        await setDoc(ref, data);
+        subs.set(user.id, data);
+      }
+      $("listStatus").textContent = "";
+      render();
+    } catch (err) {
+      $("listStatus").textContent = "تعذر حفظ الاشتراك: " + err.message;
+    }
+  }
 
   function showPanel(show) {
     $("panel").classList.toggle("hidden", !show);
@@ -101,7 +142,9 @@
     $("listStatus").textContent = "جاري التحميل...";
     try {
       const snaps = await getDocs(collection(db, "customers"));
-      users = snaps.docs.map(d => d.data())
+      const subSnaps = await getDocs(collection(db, "subscriptions"));
+      subs = new Map(subSnaps.docs.map(d => [d.id, d.data()]));
+      users = snaps.docs.map(d => ({ ...d.data(), id: d.id }))
         .sort((a, b) => (a.fullName || "").localeCompare(b.fullName || "", "ar"));
       $("listStatus").textContent = "";
       $("total").textContent = users.length;
@@ -130,8 +173,23 @@
       const date = u.createdAt?.toDate?.();
       details.textContent = [u.phone, u.email, date && "سجّل في " + date.toLocaleDateString("ar-IQ")]
         .filter(Boolean).join(" · ");
-      info.append(name, details);
-      li.append(num, info);
+      const status = document.createElement("small");
+      const sub = subs.get(u.id), until = activeUntil(sub);
+      status.className = "plan";
+      status.textContent = until
+        ? `باقة ${PLAN_NAMES[sub.plan]} حتى ${until.toLocaleDateString("ar-IQ")}`
+        : sub ? "انتهى الاشتراك (مجانية)" : "مجانية";
+      const choose = document.createElement("select");
+      choose.setAttribute("aria-label", "تفعيل اشتراك");
+      choose.append(new Option("تفعيل / تجديد...", ""),
+        ...Object.entries(OPTIONS).map(([key, o]) => new Option(o.label, key)));
+      choose.onchange = async () => {
+        const key = choose.value;
+        choose.value = "";
+        if (key) await setPlan(u, key);
+      };
+      info.append(name, details, status);
+      li.append(num, info, choose);
       return li;
     }));
     if (users.length && !shown.length) $("list").textContent = "لا توجد نتائج.";
