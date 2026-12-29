@@ -138,6 +138,11 @@
     .doc img{height:160px}
     main{padding:12px}
   }
+  .check{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:12px;cursor:pointer}
+  .check input{width:18px;height:18px}
+  .note{background:#e7f2fa;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:12px}
+  .stack{display:grid;gap:8px}
+  .auth h3{margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -146,7 +151,7 @@
   <div class="card auth">
     <div class="logo">🗂️</div>
     <h1>الإضبارة الإلكترونية</h1>
-    <p class="muted org">الشركة العامة لإدارة النقل الخاص — فرع واسط</p>
+    <p class="muted org"> نظم أولياتك  </p>
 
     <div class="tabs">
       <button type="button" id="tabLogin" class="active">تسجيل الدخول</button>
@@ -154,28 +159,30 @@
     </div>
 
     <form id="loginForm">
-      <label class="field">البريد الإلكتروني
-        <input id="loginEmail" type="email" autocomplete="username" required>
+      <label class="field">رقم الهاتف
+        <input id="loginId" autocomplete="username" placeholder="07XXXXXXXXX" required dir="ltr">
       </label>
       <label class="field pass">كلمة المرور
         <input id="loginPassword" type="password" autocomplete="current-password" required>
         <button type="button" class="eye" aria-label="إظهار كلمة المرور">👁</button>
       </label>
+      <label class="check"><input type="checkbox" id="remember" checked> تذكرني على هذا المتصفح</label>
       <button class="wide">دخول</button>
       <button type="button" id="btnReset" class="link">نسيت كلمة المرور؟</button>
-      <p class="muted">سيصلك رابط على بريدك. إن لم تجده في الوارد فافتح خانة الرسائل غير المرغوب بها (Spam)، واضغط الرابط واكتب الرمز الجديد.</p>
+      <p class="muted">لاسترجاع كلمة المرور يصلك رابط على بريدك المؤكد (افحص Spam أيضاً). ويمكنك الدخول بالبريد بدل الرقم.</p>
     </form>
 
     <form id="registerForm" class="hidden">
-      <label class="field">اسم الموظف الكامل
+      <label class="field">الأسم الكامل
         <input id="regName" autocomplete="name" required>
       </label>
-      <label class="field">رقم الهاتف (اختياري)
-        <input id="regPhone" type="tel" autocomplete="tel">
+      <label class="field">رقم الهاتف (للدخول)
+        <input id="regPhone" type="tel" autocomplete="tel" placeholder="07XXXXXXXXX" required dir="ltr">
       </label>
-      <label class="field">البريد الإلكتروني (بريد حقيقي للاسترداد)
-        <input id="regEmail" type="email" autocomplete="username" required>
+      <label class="field">البريد الإلكتروني (للتأكيد واسترجاع الحساب)
+        <input id="regEmail" type="email" autocomplete="email" required>
       </label>
+      <p class="note">ستصلك رسالة تأكيد على بريدك. بعد التأكيد تدخل برقم هاتفك وكلمة المرور.</p>
       <label class="field pass">كلمة المرور (6 أحرف فأكثر)
         <input id="regPassword" type="password" autocomplete="new-password" minlength="6" required>
         <button type="button" class="eye" aria-label="إظهار كلمة المرور">👁</button>
@@ -183,6 +190,14 @@
       <button class="ok wide">إنشاء الإضبارة</button>
       <button type="button" id="btnPrivacy" class="light wide" style="margin-top:8px">🔒 سياسة الخصوصية</button>
     </form>
+
+    <div id="verifyBox" class="hidden stack">
+      <h3>أكّد بريدك الإلكتروني</h3>
+      <p class="muted" id="verifyHint"></p>
+      <button type="button" id="verifyDone" class="ok">أكدت البريد، ادخل</button>
+      <button type="button" id="verifySend" class="light">إرسال رابط التأكيد</button>
+      <button type="button" id="verifyExit" class="link">خروج</button>
+    </div>
 
     <div id="authStatus" class="status" role="status"></div>
     <div class="help">في حال نسيان البريد الإلكتروني، يُرجى مراسلة <strong>زين العابدين محمد راهي</strong> — <a href="tel:07844799938" dir="ltr">07844799938</a></div>
@@ -403,7 +418,8 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import {
     getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-    signOut, onAuthStateChanged, sendPasswordResetEmail
+    signOut, onAuthStateChanged, sendPasswordResetEmail, sendEmailVerification,
+    setPersistence, browserLocalPersistence, browserSessionPersistence
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import {
     getFirestore, doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, deleteDoc,
@@ -570,11 +586,84 @@
     $("authStatus").className = "status " + type;
   }
 
+  const MAX_SENDS = 3; // حد رسائل تأكيد البريد لكل حساب
+  auth.languageCode = "ar";
+
+  // يقبل 07XXXXXXXXX و 7XXXXXXXXX و +9647XXXXXXXXX والأرقام العربية
+  function normalizePhone(text) {
+    const digits = text.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[\s()-]/g, "");
+    const match = digits.match(/^(?:\+964|00964|964|0)?(7\d{9})$/);
+    return match ? "+964" + match[1] : null;
+  }
+  // 3 رسائل لكل حساب خلال 24 ساعة (على هذا المتصفح)
+  function sendsLeft(key) {
+    let entry = null;
+    try { entry = JSON.parse(localStorage.getItem("sends:" + key)); } catch {}
+    return entry && Date.now() - entry.at < 86400000 ? MAX_SENDS - entry.count : MAX_SENDS;
+  }
+  function countSend(key) {
+    const used = MAX_SENDS - sendsLeft(key);
+    try {
+      const old = used ? JSON.parse(localStorage.getItem("sends:" + key)) : null;
+      localStorage.setItem("sends:" + key, JSON.stringify({ count: used + 1, at: old?.at || Date.now() }));
+    } catch {}
+  }
+
+  const remember = persist => setPersistence(auth, persist ? browserLocalPersistence : browserSessionPersistence);
+
+  function errorText(err) {
+    return {
+      "auth/network-request-failed": "لا يوجد اتصال بالإنترنت.",
+      "auth/too-many-requests": "محاولات كثيرة، حاول لاحقاً.",
+      "auth/email-already-in-use": "هذا الحساب مسجل مسبقاً، استخدم تسجيل الدخول.",
+      "auth/invalid-credential": "البيانات غير صحيحة."
+    }[err.code] || "حدث خطأ: " + err.message;
+  }
+
+  // طلبات الهاتف تمر عبر الـ Worker حتى لا يظهر البريد المرتبط بأي رقم
+  async function phoneApi(path, body, headers = {}) {
+    let res;
+    try {
+      res = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+    } catch { throw Object.assign(new Error(), { code: "auth/network-request-failed" }); }
+    const out = await res.json().catch(() => ({}));
+    if (!out.ok) throw Object.assign(new Error(out.error || "تعذر الاتصال بالخدمة"), { code: "api/" + res.status });
+    return out;
+  }
+
+  // يربط رقم الهاتف بالحساب الموثق حتى يصبح الدخول به ممكناً
+  async function linkPhone(user, data) {
+    let phone = normalizePhone(data.phone || "");
+    try {
+      if (!phone) {
+        const typed = await ask("أضف رقم هاتفك لتدخل به لاحقاً (07XXXXXXXXX)", { input: true, okText: "حفظ" });
+        if (!typed) return;
+        phone = normalizePhone(typed);
+        if (!phone) { toast("رقم الهاتف غير صحيح.", true); return; }
+      }
+      await phoneApi("/phone", { phone }, { Authorization: "Bearer " + await user.getIdToken() });
+      if (data.phone !== phone) {
+        await updateDoc(doc(db, USERS, user.uid), { phone });
+        $("empPhone").textContent = phone;
+      }
+    } catch (err) {
+      toast("لم يُربط رقم الهاتف: " + err.message, true);
+    }
+  }
+
+  function showAuth(view) {
+    $("authView").classList.remove("hidden");
+    $("appView").classList.add("hidden");
+    $("loginForm").classList.toggle("hidden", view !== "login");
+    $("registerForm").classList.toggle("hidden", view !== "register");
+    $("verifyBox").classList.toggle("hidden", view !== "verify");
+    document.querySelector(".tabs").classList.toggle("hidden", view === "verify");
+    $("tabLogin").classList.toggle("active", view === "login");
+    $("tabRegister").classList.toggle("active", view === "register");
+  }
+
   function showTab(register) {
-    $("tabLogin").classList.toggle("active", !register);
-    $("tabRegister").classList.toggle("active", register);
-    $("loginForm").classList.toggle("hidden", register);
-    $("registerForm").classList.toggle("hidden", !register);
+    showAuth(register ? "register" : "login");
     authMessage("");
   }
   $("tabLogin").onclick = () => showTab(false);
@@ -586,18 +675,54 @@
     input.type = input.type === "password" ? "text" : "password";
   });
 
+  // يوجّه المستخدم: إلى إضبارته إن كان موثقاً، وإلا إلى شاشة التأكيد
+  async function route(user) {
+    const { claims } = await user.getIdTokenResult();
+    if (claims.email_verified || claims.phone_number) return openDossier(user);
+    showAuth("verify");
+    $("verifyHint").textContent = `يجب تأكيد ${user.email} قبل الدخول. افتح الرابط في رسالتنا (افحص Spam)، ثم ارجع واضغط الزر الأخضر.`;
+  }
+
+  async function sendVerification(user) {
+    if (!sendsLeft(user.uid)) { authMessage("وصلت الحد الأقصى (3 رسائل). حاول بعد 24 ساعة.", "err"); return; }
+    await sendEmailVerification(user);
+    countSend(user.uid);
+    authMessage(`أرسلنا رابط التأكيد. المتبقي: ${sendsLeft(user.uid)}`, "ok");
+  }
+
+  $("verifySend").onclick = () => withButton($("verifySend"), async () => {
+    try { await sendVerification(auth.currentUser); }
+    catch (err) { authMessage(errorText(err), "err"); }
+  });
+  $("verifyDone").onclick = () => withButton($("verifyDone"), async () => {
+    try {
+      await auth.currentUser.reload();
+      if (!auth.currentUser.emailVerified) { authMessage("البريد لم يتأكد بعد، افتح الرابط أولاً.", "err"); return; }
+      await auth.currentUser.getIdToken(true); // حتى تقرأ قواعد الحماية حالة التأكيد
+      authMessage("");
+      await route(auth.currentUser);
+    } catch (err) { authMessage(errorText(err), "err"); }
+  });
+  $("verifyExit").onclick = async () => { await signOut(auth); showTab(false); };
+
+  /* ===== الدخول والتسجيل ===== */
   $("loginForm").onsubmit = e => {
     e.preventDefault();
+    const id = $("loginId").value.trim();
+    const password = $("loginPassword").value;
+    const phone = normalizePhone(id);
+    if (!phone && !id.includes("@")) { authMessage("اكتب رقم هاتف عراقي صحيح (07XXXXXXXXX).", "err"); return; }
     withButton(e.submitter, async () => {
       authMessage("جاري الدخول...");
       try {
-        await signInWithEmailAndPassword(auth, $("loginEmail").value.trim(), $("loginPassword").value);
+        const email = phone ? (await phoneApi("/login", { phone, password })).email : id;
+        await remember($("remember").checked);
+        await signInWithEmailAndPassword(auth, email, password);
+        authMessage("");
       } catch (err) {
-        authMessage(err.code === "auth/network-request-failed"
-          ? "لا يوجد اتصال بالإنترنت."
-          : err.code === "auth/too-many-requests"
-          ? "محاولات كثيرة، انتظر قليلاً ثم حاول مجدداً."
-          : "البريد الإلكتروني أو كلمة المرور غير صحيحة.", "err");
+        authMessage(["auth/network-request-failed", "auth/too-many-requests"].includes(err.code)
+          ? errorText(err)
+          : err.code === "api/429" ? err.message : "رقم الهاتف أو كلمة المرور غير صحيحة.", "err");
       }
     });
   };
@@ -605,42 +730,52 @@
   $("registerForm").onsubmit = e => {
     e.preventDefault();
     const fullName = $("regName").value.trim();
-    const phone = $("regPhone").value.trim();
+    const phone = normalizePhone($("regPhone").value.trim());
     const email = $("regEmail").value.trim();
+    const password = $("regPassword").value;
     if (!fullName) { authMessage("اكتب الاسم الكامل.", "err"); return; }
+    if (!phone) { authMessage("رقم الهاتف غير صحيح، اكتبه بصيغة 07XXXXXXXXX.", "err"); return; }
     withButton(e.submitter, async () => {
       authMessage("جاري إنشاء الإضبارة...");
       registering = true;
       try {
-        const cred = await createUserWithEmailAndPassword(auth, email, $("regPassword").value);
-        await setDoc(doc(db, USERS, cred.user.uid), {
-          uid: cred.user.uid, fullName, phone, email, createdAt: serverTimestamp()
+        if ((await phoneApi("/taken", { phone })).taken) {
+          authMessage("رقم الهاتف مسجل بحساب آخر.", "err");
+          return;
+        }
+        await remember(true);
+        const { user } = await createUserWithEmailAndPassword(auth, email, password);
+        await setDoc(doc(db, USERS, user.uid), {
+          uid: user.uid, fullName, phone, email, createdAt: serverTimestamp()
         });
+        await route(user);
+        await sendVerification(user);
       } catch (err) {
-        authMessage(err.code === "auth/email-already-in-use"
-          ? "هذا البريد مسجل مسبقاً، استخدم تسجيل الدخول."
-          : "تعذر إنشاء الحساب: " + err.message, "err");
+        authMessage(err.code?.startsWith("api/") ? err.message : errorText(err), "err");
+        if (auth.currentUser) await route(auth.currentUser);
       } finally {
         registering = false;
-        if (auth.currentUser) openDossier(auth.currentUser);
       }
     });
   };
 
   $("btnReset").onclick = () => withButton($("btnReset"), async () => {
-    const email = $("loginEmail").value.trim();
-    if (!email) { authMessage("اكتب البريد الإلكتروني أولاً.", "err"); $("loginEmail").focus(); return; }
+    const id = $("loginId").value.trim();
+    const phone = normalizePhone(id);
+    if (!phone && !id.includes("@")) { authMessage("اكتب رقم هاتفك أولاً.", "err"); $("loginId").focus(); return; }
     try {
-      await sendPasswordResetEmail(auth, email);
-      authMessage("تم إرسال رابط الاسترداد. تحقق من Spam أيضاً.", "ok");
-    } catch {
-      authMessage("تعذر إرسال الرابط. تأكد من صحة البريد.", "err");
+      if (phone) await phoneApi("/reset", { phone });
+      else await sendPasswordResetEmail(auth, id);
+      authMessage("إذا كان الحساب مسجلاً، وصل رابط الاسترداد إلى بريده. تحقق من Spam أيضاً.", "ok");
+    } catch (err) {
+      authMessage(err.code?.startsWith("api/") ? err.message : errorText(err), "err");
     }
   });
 
   onAuthStateChanged(auth, user => {
+    if (registering) return;
     if (!user) closeDossier();
-    else if (!registering) openDossier(user);
+    else route(user).catch(err => authMessage(errorText(err), "err"));
   });
 
   async function openDossier(user) {
@@ -650,7 +785,10 @@
     $("authView").classList.add("hidden");
     $("appView").classList.remove("hidden");
     $("registerForm").reset();
-    $("loginPassword").value = "";
+    $("loginForm").reset();
+    showAuth("login");
+    $("authView").classList.add("hidden");
+    $("appView").classList.remove("hidden");
     authMessage("");
     try {
       const snap = await getDoc(doc(db, USERS, user.uid));
@@ -663,6 +801,7 @@
       await loadPlan(true);
       await loadFolders();
       await loadDocs();
+      linkPhone(user, data); // بدون انتظار حتى لا يتأخر العرض
     } catch (err) {
       toast("تعذر تحميل الإضبارة: " + err.message, true);
     }
@@ -680,8 +819,7 @@
     $("docSearch").value = "";
     ["empName", "empEmail", "empPhone", "folderTitle", "folderMeta"].forEach(id => $(id).textContent = "—");
     updateSelection();
-    $("appView").classList.add("hidden");
-    $("authView").classList.remove("hidden");
+    showAuth("login");
   }
 
   $("btnLogout").onclick = async () => {
@@ -1374,7 +1512,7 @@
   /* ===== الاشتراكات والخصوصية ===== */
   const WHATSAPP = "9647844799938";
   $("btnPlans").onclick = () => {
-    const who = `الاسم: ${state.name}\nالبريد: ${auth.currentUser?.email || ""}`;
+    const who = `الاسم: ${state.name}\nالحساب: ${$("empEmail").textContent !== "—" ? $("empEmail").textContent : $("empPhone").textContent}`;
     document.querySelectorAll("[data-plan]").forEach(link => {
       link.href = `https://wa.me/${WHATSAPP}?text=` +
         encodeURIComponent(`السلام عليكم، أريد الاشتراك في الباقة ${link.dataset.plan}.\n${who}`);
